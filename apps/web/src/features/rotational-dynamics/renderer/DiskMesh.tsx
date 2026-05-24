@@ -17,71 +17,92 @@ function buildGeometry(geometryType: string, radius: number): THREE.BufferGeomet
 }
 
 export function DiskMesh() {
-  const groupRef = useRef<THREE.Group>(null)
+  const groupRef       = useRef<THREE.Group>(null)
+  const diskMatRef     = useRef<THREE.MeshStandardMaterial>(null!)
+  const indicatorRef   = useRef<THREE.MeshStandardMaterial>(null!)
+  const rimMatRef      = useRef<THREE.MeshStandardMaterial>(null!)
 
-  // Reactive subscriptions — these trigger re-renders when values change,
-  // which is correct here since geometry must be rebuilt on param change.
   const geometryType = useRotationalStore((s) => s.params.geometry)
-  const radius = useRotationalStore((s) => s.params.radius)
+  const radius       = useRotationalStore((s) => s.params.radius)
 
   const diskGeometry = useMemo(
     () => buildGeometry(geometryType, radius),
     [geometryType, radius]
   )
 
-  // Imperatively update rotation every frame — bypasses React reconciler
-  useFrame(() => {
+  useFrame(({ clock }) => {
     if (!groupRef.current) return
     const { theta } = useRotationalStore.getState().physicsState
     groupRef.current.rotation.y = theta
+
+    const omega = Math.abs(useRotationalStore.getState().physicsState.omega)
+    const t = Math.min(omega / 15, 1)
+
+    // Subtle pulse at high speed
+    const pulse = t > 0.6
+      ? Math.sin(clock.elapsedTime * 10) * 0.04 * ((t - 0.6) / 0.4)
+      : 0
+
+    if (diskMatRef.current) {
+      diskMatRef.current.emissiveIntensity = t * 0.14 + pulse
+    }
+    if (indicatorRef.current) {
+      indicatorRef.current.emissiveIntensity = 0.9 + t * 2.4 + pulse * 2
+    }
+    if (rimMatRef.current) {
+      rimMatRef.current.emissiveIntensity = 0.2 + t * 0.7
+    }
   })
 
   return (
     <group ref={groupRef}>
-      {/* Main disk body */}
+      {/* Main disk body — emissive responds to angular velocity */}
       <mesh geometry={diskGeometry} castShadow receiveShadow>
         <meshStandardMaterial
+          ref={diskMatRef}
           color="#1c3f7a"
+          emissive="#1463a8"
+          emissiveIntensity={0}
           metalness={0.88}
-          roughness={0.1}
-          envMapIntensity={1.5}
+          roughness={0.08}
+          envMapIntensity={1.8}
         />
       </mesh>
 
-      {/* Glowing indicator stripe — rotates with disk, blooms */}
-      <mesh
-        position={[radius * 0.5, DISK_THICKNESS / 2 + 0.002, 0]}
-      >
-        <boxGeometry args={[radius * 0.9, 0.004, 0.016]} />
+      {/* Glowing indicator stripe */}
+      <mesh position={[radius * 0.5, DISK_THICKNESS / 2 + 0.002, 0]}>
+        <boxGeometry args={[radius * 0.9, 0.004, 0.018]} />
         <meshStandardMaterial
+          ref={indicatorRef}
           color="#22d3ee"
           emissive="#22d3ee"
-          emissiveIntensity={1.2}
-          roughness={0.05}
-          metalness={0.1}
+          emissiveIntensity={0.9}
+          roughness={0.04}
+          metalness={0.05}
         />
       </mesh>
 
       {/* Center hub — high-gloss bearing */}
       <mesh castShadow>
-        <cylinderGeometry args={[0.065, 0.065, DISK_THICKNESS + 0.015, 32]} />
+        <cylinderGeometry args={[0.065, 0.065, DISK_THICKNESS + 0.018, 32]} />
         <meshStandardMaterial
-          color="#a8b4c8"
+          color="#c8d8ec"
           metalness={0.98}
-          roughness={0.04}
-          envMapIntensity={2}
+          roughness={0.03}
+          envMapIntensity={2.5}
         />
       </mesh>
 
-      {/* Subtle rim highlight */}
+      {/* Rim highlight — emissive intensity responds to speed */}
       <mesh>
-        <torusGeometry args={[radius, 0.008, 8, 64]} />
+        <torusGeometry args={[radius, 0.009, 8, 64]} />
         <meshStandardMaterial
+          ref={rimMatRef}
           color="#4488cc"
-          emissive="#2255aa"
-          emissiveIntensity={0.3}
+          emissive="#2a5aaa"
+          emissiveIntensity={0.2}
           metalness={0.9}
-          roughness={0.1}
+          roughness={0.08}
         />
       </mesh>
     </group>

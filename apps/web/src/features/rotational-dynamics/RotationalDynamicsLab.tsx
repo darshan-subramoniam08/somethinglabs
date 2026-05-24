@@ -14,27 +14,27 @@ import { MeasurementPanel } from './components/MeasurementPanel'
 import { GraphsPanel } from './components/GraphsPanel'
 
 const SLIDE_LEFT = {
-  initial:    { opacity: 0, x: -12 },
+  initial:    { opacity: 0, x: -10 },
   animate:    { opacity: 1, x: 0 },
-  exit:       { opacity: 0, x: -8 },
-  transition: { duration: 0.2, ease: 'easeOut' as const },
+  exit:       { opacity: 0, x: -6 },
+  transition: { duration: 0.22, ease: 'easeOut' as const },
 }
 
 const SLIDE_RIGHT = {
-  initial:    { opacity: 0, x: 12 },
+  initial:    { opacity: 0, x: 10 },
   animate:    { opacity: 1, x: 0 },
-  exit:       { opacity: 0, x: 8 },
-  transition: { duration: 0.2, ease: 'easeOut' as const },
+  exit:       { opacity: 0, x: 6 },
+  transition: { duration: 0.22, ease: 'easeOut' as const },
 }
 
 function StatusBadge() {
-  const status = useSimulationStore((s) => s.status)
+  const status  = useSimulationStore((s) => s.status)
   const elapsed = useSimulationStore((s) => s.elapsedTime)
 
   const styles = {
-    idle:    'bg-surface-3/80 text-text-muted border-surface-4',
-    playing: 'bg-accent-green/10 text-accent-green border-accent-green/30',
-    paused:  'bg-accent-amber/10 text-accent-amber border-accent-amber/30',
+    idle:    'bg-surface-3/70 text-text-muted border-surface-4/80',
+    playing: 'bg-accent-green/10 text-accent-green border-accent-green/25 shadow-green-glow',
+    paused:  'bg-accent-amber/10 text-accent-amber border-accent-amber/25',
   }
   const labels = { idle: 'READY', playing: 'RUNNING', paused: 'PAUSED' }
 
@@ -47,15 +47,21 @@ function StatusBadge() {
   return (
     <div className="flex items-center gap-2">
       <span
-        className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-2xs font-semibold uppercase tracking-wider backdrop-blur-sm ${styles[status]}`}
+        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-2xs font-bold uppercase tracking-wider backdrop-blur-md transition-all duration-300 ${styles[status]}`}
       >
         <span
-          className={`w-1.5 h-1.5 rounded-full ${status === 'playing' ? 'bg-accent-green animate-pulse' : 'bg-current opacity-50'}`}
+          className={`w-1.5 h-1.5 rounded-full ${
+            status === 'playing'
+              ? 'bg-accent-green animate-pulse'
+              : status === 'paused'
+              ? 'bg-accent-amber'
+              : 'bg-text-muted'
+          }`}
         />
         {labels[status]}
       </span>
       {status !== 'idle' && (
-        <span className="font-mono text-xs text-text-muted backdrop-blur-sm bg-surface-1/60 px-2 py-1 rounded-lg border border-surface-4/50">
+        <span className="font-mono text-xs font-semibold text-text-secondary tabular-nums backdrop-blur-md bg-surface-2/70 px-2.5 py-1 rounded-lg border border-surface-4/60">
           {formatTime(elapsed)}
         </span>
       )}
@@ -83,7 +89,7 @@ export function RotationalDynamicsLab() {
     <LabProvider exportCSV={exportCSV}>
       <div className="h-screen flex flex-col bg-surface-0 text-text-primary overflow-hidden">
         <TopBar
-          simulationName="Rotational Dynamics Lab"
+          simulationName="Rotational Dynamics"
           playbackControls={
             <PlaybackControls
               onPlay={handlePlay}
@@ -95,19 +101,19 @@ export function RotationalDynamicsLab() {
         />
 
         <div className="flex flex-1 overflow-hidden">
-          {/* ── Left sidebar ─────────────────────────────── */}
+          {/* Left sidebar */}
           <motion.aside
             {...SLIDE_LEFT}
-            className="w-72 shrink-0 flex flex-col gap-3 p-3 overflow-y-auto bg-surface-1 border-r border-surface-4"
+            className="w-72 shrink-0 flex flex-col gap-2.5 p-3 overflow-y-auto bg-surface-1 border-r border-surface-4"
           >
-            <Panel title="Controls">
+            <Panel title="Controls" collapsible={false}>
               <ControlPanel />
             </Panel>
 
             <AnimatePresence>
               <ModeGate from="ap">
                 <motion.div key="eq-panel" {...SLIDE_LEFT}>
-                  <Panel title="Equations">
+                  <Panel title="Live Equations" collapsible>
                     <EquationPanel />
                   </Panel>
                 </motion.div>
@@ -115,19 +121,18 @@ export function RotationalDynamicsLab() {
             </AnimatePresence>
           </motion.aside>
 
-          {/* ── Canvas ───────────────────────────────────── */}
+          {/* Canvas */}
           <div className="flex-1 min-w-0 relative bg-surface-0">
             <RotationalScene engine={engine} />
-            {/* Floating overlays */}
             <div className="absolute top-4 left-4 pointer-events-none">
               <StatusBadge />
             </div>
           </div>
 
-          {/* ── Right sidebar ────────────────────────────── */}
+          {/* Right sidebar */}
           <motion.aside
             {...SLIDE_RIGHT}
-            className="w-80 shrink-0 flex flex-col gap-3 p-3 overflow-y-auto bg-surface-1 border-l border-surface-4"
+            className="w-80 shrink-0 flex flex-col gap-2.5 p-3 overflow-y-auto bg-surface-1 border-l border-surface-4"
           >
             <Panel title="Measurements">
               <MeasurementPanel />

@@ -15,21 +15,22 @@ export function ControlPanel() {
   const { params, updateParam, showTorqueArrow, showForceArrow, showVelocityTrail, toggleArrow } =
     useRotationalStore()
   const { timeScale, setTimeScale, showExperimentalNoise, toggleNoise } = useSettingsStore()
+  const integrator = useSettingsStore((s) => s.integrator)
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {/* Geometry selector */}
       <PanelSection label="Object Geometry">
-        <div className="flex gap-1.5">
+        <div className="flex gap-1">
           {GEOMETRIES.map((g) => (
             <button
               key={g.id}
               onClick={() => updateParam('geometry', g.id)}
               className={[
-                'flex-1 py-1.5 rounded-lg text-xs font-medium transition-all',
+                'flex-1 py-1.5 rounded-lg text-xs font-semibold transition-all duration-150',
                 params.geometry === g.id
-                  ? 'bg-accent-cyan/15 text-accent-cyan border border-accent-cyan/30'
-                  : 'bg-surface-3 text-text-secondary border border-surface-4 hover:border-surface-3 hover:text-text-primary',
+                  ? 'bg-accent-cyan/10 text-accent-cyan border border-accent-cyan/25'
+                  : 'bg-surface-3/40 text-text-muted border border-surface-4/60 hover:bg-surface-3/70 hover:text-text-secondary hover:border-surface-5/40',
               ].join(' ')}
             >
               {g.label}
@@ -40,7 +41,7 @@ export function ControlPanel() {
 
       {/* Physical parameters */}
       <PanelSection label="Physical Parameters">
-        <div className="space-y-3">
+        <div className="space-y-4">
           <Slider
             label="Mass"
             value={params.mass}
@@ -66,7 +67,7 @@ export function ControlPanel() {
 
       {/* Force parameters */}
       <PanelSection label="Applied Force">
-        <div className="space-y-3">
+        <div className="space-y-4">
           <Slider
             label="Force"
             value={params.appliedForce}
@@ -90,7 +91,6 @@ export function ControlPanel() {
         </div>
       </PanelSection>
 
-      {/* Friction — visible from AP mode */}
       <ModeGate from="ap">
         <PanelSection label="Friction">
           <Slider
@@ -99,12 +99,12 @@ export function ControlPanel() {
             min={0}
             max={1}
             step={0.01}
+            color="#ef4444"
             onChange={(v) => updateParam('frictionCoefficient', v)}
           />
         </PanelSection>
       </ModeGate>
 
-      {/* Time control */}
       <PanelSection label="Time Scale">
         <Slider
           label="Speed"
@@ -118,9 +118,8 @@ export function ControlPanel() {
         />
       </PanelSection>
 
-      {/* Overlays */}
       <PanelSection label="Overlays">
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           <Toggle
             checked={showForceArrow}
             onChange={() => toggleArrow('force')}
@@ -139,10 +138,9 @@ export function ControlPanel() {
         </div>
       </PanelSection>
 
-      {/* Engineering extras */}
       <ModeGate from="engineering">
         <PanelSection label="Engineering Options">
-          <div className="space-y-2">
+          <div className="space-y-3">
             <Toggle
               checked={showExperimentalNoise}
               onChange={() => {
@@ -151,18 +149,18 @@ export function ControlPanel() {
               }}
               label="Experimental noise"
             />
-            <div className="pt-1">
-              <p className="text-2xs text-text-muted mb-1.5">Integrator</p>
+            <div>
+              <p className="text-2xs font-semibold uppercase tracking-[0.1em] text-text-muted mb-2">Integrator</p>
               <div className="flex gap-1">
                 {(['rk4', 'euler'] as const).map((key) => (
                   <button
                     key={key}
                     onClick={() => useSettingsStore.getState().setIntegrator(key)}
                     className={[
-                      'flex-1 py-1 rounded-lg text-2xs font-mono font-medium transition-all',
-                      useSettingsStore.getState().integrator === key
-                        ? 'bg-accent-amber/15 text-accent-amber border border-accent-amber/30'
-                        : 'bg-surface-3 text-text-muted border border-surface-4 hover:text-text-secondary',
+                      'flex-1 py-1.5 rounded-lg text-2xs font-mono font-semibold transition-all duration-150',
+                      integrator === key
+                        ? 'bg-accent-amber/10 text-accent-amber border border-accent-amber/25'
+                        : 'bg-surface-3/40 text-text-muted border border-surface-4/60 hover:text-text-secondary',
                     ].join(' ')}
                   >
                     {key.toUpperCase()}

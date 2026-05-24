@@ -1,3 +1,5 @@
+import { useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
 import { Environment } from '@react-three/drei'
 import * as THREE from 'three'
 import { SceneCanvas, SceneLights, CameraController, SceneGrid } from '@/shared/rendering'
@@ -6,6 +8,7 @@ import { SimulationStepper } from './SimulationStepper'
 import { DiskMesh } from './DiskMesh'
 import { MotionTrail } from './MotionTrail'
 import { ForceArrow, TorqueArrow } from './PhysicsArrows'
+import { useRotationalStore } from '../store/rotationalStore'
 
 interface RotationalSceneProps {
   engine: RotationalPhysicsEngine
@@ -43,8 +46,35 @@ function FloorShadowCatcher() {
   return (
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -2.2, 0]} receiveShadow>
       <planeGeometry args={[30, 30]} />
-      <shadowMaterial opacity={0.3} />
+      <shadowMaterial opacity={0.35} />
     </mesh>
+  )
+}
+
+// Dynamic hub glow: starts dim at rest, intensifies with angular velocity.
+// Replaces the static pointLight that was in SceneLights.
+function DynamicHubGlow() {
+  const lightRef = useRef<THREE.PointLight>(null!)
+
+  useFrame(() => {
+    if (!lightRef.current) return
+    const omega = Math.abs(useRotationalStore.getState().physicsState.omega)
+    const t = Math.min(omega / 15, 1)
+
+    lightRef.current.intensity = 0.35 + t * 2.2
+    // Shift hue from pure cyan toward slightly warmer/brighter at high speed
+    lightRef.current.color.setHSL(0.52 - t * 0.03, 0.95, 0.5 + t * 0.12)
+  })
+
+  return (
+    <pointLight
+      ref={lightRef}
+      position={[0, 0.12, 0]}
+      intensity={0.35}
+      color="#22d3ee"
+      distance={3.5}
+      decay={2}
+    />
   )
 }
 
@@ -59,12 +89,13 @@ export function RotationalScene({ engine }: RotationalSceneProps) {
       <SimulationStepper engine={engine} />
 
       <SceneLights />
+      <DynamicHubGlow />
       <CameraController />
       <SceneGrid />
       <FloorShadowCatcher />
 
-      <Environment preset="night" environmentIntensity={0.25} />
-      <fog attach="fog" args={['#080b12', 18, 50]} />
+      <Environment preset="night" environmentIntensity={0.3} />
+      <fog attach="fog" args={['#080b12', 18, 55]} />
 
       <group>
         <Platform />

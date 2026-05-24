@@ -13,11 +13,11 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantClasses: Record<Variant, string> = {
   primary:
-    'bg-accent-cyan text-surface-0 font-semibold hover:brightness-110 active:brightness-90',
+    'bg-accent-cyan text-surface-0 font-semibold hover:brightness-110 active:brightness-90 hover:shadow-cyan-glow',
   secondary:
-    'bg-surface-3 text-text-primary border border-surface-4 hover:bg-surface-4 active:bg-surface-3',
+    'bg-surface-3 text-text-primary border border-surface-4 hover:bg-surface-3/80 hover:border-surface-5/60 active:bg-surface-3',
   ghost:
-    'text-text-secondary hover:text-text-primary hover:bg-surface-3 active:bg-surface-4',
+    'text-text-secondary hover:text-text-primary hover:bg-surface-3/60 active:bg-surface-3',
   danger:
     'bg-accent-red/10 text-accent-red border border-accent-red/30 hover:bg-accent-red/20',
 }

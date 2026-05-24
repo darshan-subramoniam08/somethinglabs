@@ -11,6 +11,7 @@
     height: 100%;
     margin: 0;
     padding: 0;
+    scroll-behavior: smooth;
   }
 
   body {
@@ -19,11 +20,34 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
-  /* Custom range input styling (cross-browser) */
+  /* Text selection */
+  ::selection {
+    background-color: rgba(34, 211, 238, 0.2);
+    color: #f0f6fc;
+  }
+
+  /* Thin dark scrollbars */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #30363d;
+    border-radius: 3px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #4a5872;
+  }
+
+  /* Custom range input — cross-browser, color driven by CSS variable */
   input[type="range"] {
     -webkit-appearance: none;
     appearance: none;
     background: transparent;
+    --slider-thumb-color: #22d3ee;
   }
 
   input[type="range"]::-webkit-slider-thumb {
@@ -31,20 +55,40 @@
     height: 14px;
     width: 14px;
     border-radius: 50%;
-    background: #22d3ee;
+    background: var(--slider-thumb-color, #22d3ee);
     cursor: pointer;
-    margin-top: -6px;
-    box-shadow: 0 0 6px rgba(34, 211, 238, 0.5);
+    margin-top: -5px;
+    box-shadow:
+      0 0 0 2px rgba(8, 11, 18, 0.9),
+      0 0 10px color-mix(in srgb, var(--slider-thumb-color, #22d3ee) 60%, transparent);
+    transition: transform 0.1s ease;
+  }
+
+  input[type="range"]::-webkit-slider-thumb:hover {
+    transform: scale(1.2);
   }
 
   input[type="range"]::-moz-range-thumb {
     height: 14px;
     width: 14px;
     border-radius: 50%;
-    background: #22d3ee;
+    background: var(--slider-thumb-color, #22d3ee);
     cursor: pointer;
-    border: none;
-    box-shadow: 0 0 6px rgba(34, 211, 238, 0.5);
+    border: 2px solid #080b12;
+    box-shadow: 0 0 10px color-mix(in srgb, var(--slider-thumb-color, #22d3ee) 60%, transparent);
+  }
+
+  /* Slider track (the filled portion is rendered via a div in the component) */
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: transparent;
+  }
+
+  input[type="range"]::-moz-range-track {
+    height: 4px;
+    border-radius: 2px;
+    background: transparent;
   }
 }
 

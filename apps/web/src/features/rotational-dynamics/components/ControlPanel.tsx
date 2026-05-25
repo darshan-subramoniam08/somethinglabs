@@ -12,8 +12,11 @@ const GEOMETRIES: Array<{ id: GeometryOption; label: string }> = [
 ]
 
 export function ControlPanel() {
-  const { params, updateParam, showTorqueArrow, showForceArrow, showVelocityTrail, toggleArrow } =
-    useRotationalStore()
+  const {
+    params, updateParam,
+    showTorqueArrow, showForceArrow, showVelocityTrail, showAngularAccArc,
+    toggleArrow,
+  } = useRotationalStore()
   const { timeScale, setTimeScale, showExperimentalNoise, toggleNoise } = useSettingsStore()
   const integrator = useSettingsStore((s) => s.integrator)
 
@@ -134,6 +137,11 @@ export function ControlPanel() {
             checked={showVelocityTrail}
             onChange={() => toggleArrow('trail')}
             label="Motion trail"
+          />
+          <Toggle
+            checked={showAngularAccArc}
+            onChange={() => toggleArrow('alphaArc')}
+            label="α acceleration arc"
           />
         </div>
       </PanelSection>

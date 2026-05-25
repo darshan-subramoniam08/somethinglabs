@@ -1,3 +1,5 @@
 export { useSimulationStore } from './simulationStore'
 export { useUIStore } from './uiStore'
 export { useSettingsStore } from './settingsStore'
+export { useEducationalStore } from './educationalStore'
+export type { ConversationEntry } from './educationalStore'

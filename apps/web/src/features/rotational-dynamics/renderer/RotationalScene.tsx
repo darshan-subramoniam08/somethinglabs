@@ -8,6 +8,7 @@ import { SimulationStepper } from './SimulationStepper'
 import { DiskMesh } from './DiskMesh'
 import { MotionTrail } from './MotionTrail'
 import { ForceArrow, TorqueArrow } from './PhysicsArrows'
+import { AngularAccelerationArc, AngularVelocityRing } from './ConceptualOverlays'
 import { useRotationalStore } from '../store/rotationalStore'
 
 interface RotationalSceneProps {
@@ -104,6 +105,8 @@ export function RotationalScene({ engine }: RotationalSceneProps) {
         <MotionTrail />
         <ForceArrow />
         <TorqueArrow />
+        <AngularAccelerationArc />
+        <AngularVelocityRing />
       </group>
     </SceneCanvas>
   )

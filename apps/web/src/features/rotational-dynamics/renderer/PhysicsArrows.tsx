@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useRotationalStore } from '../store/rotationalStore'
+import { useEducationalStore } from '@/stores/educationalStore'
 
 const FORCE_SCALE  = 0.12  // N → world units
 const TORQUE_SCALE = 0.18  // N·m → world units
@@ -28,9 +29,7 @@ export function ForceArrow() {
     const { theta } = physicsState
     const { appliedForce, forceRadius, radius } = params
 
-    // Clamp force application point to the actual disk radius
     const clampedR = Math.min(forceRadius, radius)
-
     const ox = clampedR * Math.cos(theta)
     const oz = clampedR * Math.sin(theta)
     arrow.position.set(ox, DISK_Y, oz)
@@ -43,11 +42,16 @@ export function ForceArrow() {
     const len = forceMag * FORCE_SCALE
     arrow.setLength(Math.max(len, 0.05), len * 0.28, len * 0.14)
 
-    const mat = arrow.line.material as THREE.LineBasicMaterial
-    mat.color.set(appliedForce >= 0 ? 0x3b82f6 : 0xef4444)
-    ;(arrow.cone.material as THREE.MeshBasicMaterial).color.set(
-      appliedForce >= 0 ? 0x3b82f6 : 0xef4444
-    )
+    // Highlight pulse when tau or force is hovered
+    const highlighted = useEducationalStore.getState().highlightedQuantity
+    const isHighlighted = highlighted === 'tau' || highlighted === 'tau_applied'
+    const baseColor = appliedForce >= 0 ? 0x3b82f6 : 0xef4444
+    const glowColor = appliedForce >= 0 ? 0x60a5fa : 0xf87171
+
+    const lineMat = arrow.line.material as THREE.LineBasicMaterial
+    const coneMat = arrow.cone.material as THREE.MeshBasicMaterial
+    lineMat.color.set(isHighlighted ? glowColor : baseColor)
+    coneMat.color.set(isHighlighted ? glowColor : baseColor)
   })
 
   return <primitive object={arrow} />
@@ -78,6 +82,17 @@ export function TorqueArrow() {
     arrow.setDirection(new THREE.Vector3(0, sign, 0))
     const len = Math.abs(netTorque) * TORQUE_SCALE
     arrow.setLength(Math.max(len, 0.08), len * 0.3, len * 0.15)
+
+    // Highlight pulse when tau is hovered
+    const highlighted = useEducationalStore.getState().highlightedQuantity
+    const isHighlighted = highlighted === 'tau'
+
+    const lineMat = arrow.line.material as THREE.LineBasicMaterial
+    const coneMat = arrow.cone.material as THREE.MeshBasicMaterial
+    const brightAmber = 0xfbbf24
+    const baseAmber   = 0xf59e0b
+    lineMat.color.set(isHighlighted ? brightAmber : baseAmber)
+    coneMat.color.set(isHighlighted ? brightAmber : baseAmber)
   })
 
   return <primitive object={arrow} />

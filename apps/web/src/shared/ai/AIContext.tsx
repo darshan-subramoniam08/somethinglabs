@@ -1,16 +1,16 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import type { AIService } from './AIService'
-import { StubAIService } from './StubAIService'
+import { SmartStubAIService } from './SmartStubAIService'
 
-const stub = new StubAIService()
-const AIContext = createContext<AIService>(stub)
+const smart = new SmartStubAIService()
+const AIContext = createContext<AIService>(smart)
 
 interface AIProviderProps {
   service?: AIService
   children: ReactNode
 }
 
-export function AIProvider({ service = stub, children }: AIProviderProps) {
+export function AIProvider({ service = smart, children }: AIProviderProps) {
   return <AIContext.Provider value={service}>{children}</AIContext.Provider>
 }
 

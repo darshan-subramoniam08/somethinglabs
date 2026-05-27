@@ -11,8 +11,13 @@ export type { VectorAnnotation, CameraMode, SceneConfig, TrailPoint } from './re
 export type { PanelId, Notification, GraphSeries, GraphConfig } from './ui'
 export type {
   ExpertiseLevel,
+  ChallengePhase,
+  SimulationSnapshot,
+  SimulationParams,
   SimulationContext,
   Explanation,
   Misconception,
   ExperimentSuggestion,
+  ExperimentChallenge,
+  ConceptGlossaryEntry,
 } from './ai'

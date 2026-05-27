@@ -16,6 +16,8 @@ interface TimeSeriesChartProps {
   config: GraphConfig
   channels: DataChannel[]
   className?: string
+  // When set, boosts the matching series and dims others for cross-component highlight sync
+  activeChannelKey?: string
 }
 
 function mergeChannels(
@@ -35,21 +37,39 @@ function mergeChannels(
   })
 }
 
-export function TimeSeriesChart({ config, channels, className }: TimeSeriesChartProps) {
+export function TimeSeriesChart({ config, channels, className, activeChannelKey }: TimeSeriesChartProps) {
   const channelKeys = config.series.filter((s) => s.visible).map((s) => s.channelKey)
   const data = mergeChannels(channels, channelKeys)
 
   const primaryColor = config.series[0]?.color ?? '#636e7b'
 
+  // Whether this chart has any series matching the active highlight key
+  const hasActiveMatch = activeChannelKey
+    ? config.series.some((s) => s.channelKey === activeChannelKey)
+    : false
+
+  const seriesOpacity = (channelKey: string): number => {
+    if (!activeChannelKey) return 1
+    return channelKey === activeChannelKey ? 1 : 0.25
+  }
+
   return (
     <div className={className}>
-      {/* Title with colored left-bar indicator */}
+      {/* Title with colored left-bar indicator — widens when chart is highlighted */}
       <div className="flex items-center gap-2 mb-3">
         <div
-          className="w-0.5 h-3.5 rounded-full shrink-0"
-          style={{ backgroundColor: primaryColor }}
+          className="rounded-full shrink-0 transition-all duration-200"
+          style={{
+            width:  hasActiveMatch ? 3 : 2,
+            height: 14,
+            backgroundColor: primaryColor,
+            opacity: hasActiveMatch ? 1 : 0.7,
+          }}
         />
-        <p className="text-xs font-semibold text-text-secondary tracking-tight">
+        <p
+          className="text-xs font-semibold tracking-tight transition-colors duration-200"
+          style={{ color: hasActiveMatch ? primaryColor : undefined }}
+        >
           {config.title}
         </p>
       </div>
@@ -102,7 +122,7 @@ export function TimeSeriesChart({ config, channels, className }: TimeSeriesChart
                   dot={false}
                   isAnimationActive={false}
                   legendType="none"
-                  style={{ opacity: 0.12 }}
+                  style={{ opacity: seriesOpacity(s.channelKey) * 0.18 }}
                 />
               ))}
 
@@ -115,9 +135,10 @@ export function TimeSeriesChart({ config, channels, className }: TimeSeriesChart
                   type="monotone"
                   dataKey={s.channelKey}
                   stroke={s.color}
-                  strokeWidth={2}
+                  strokeWidth={s.channelKey === activeChannelKey ? 2.5 : 2}
                   dot={false}
                   isAnimationActive={false}
+                  style={{ opacity: seriesOpacity(s.channelKey) }}
                 />
               ))}
 

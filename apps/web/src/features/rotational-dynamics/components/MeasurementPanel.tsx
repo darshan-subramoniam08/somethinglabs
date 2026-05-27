@@ -5,6 +5,7 @@ import { useRotationalStore } from '../store/rotationalStore'
 import { useSimulationStore } from '@/stores/simulationStore'
 import { useEducationalStore } from '@/stores/educationalStore'
 import { useLabContext } from '../LabContext'
+import { CHART_COLORS } from '@/shared/graphing/chartConfig'
 import { formatSci } from '@/lib/math'
 import { ModeGate } from '@/shared/components/scientific/ModeGate'
 import { cn } from '@/lib/cn'
@@ -120,14 +121,14 @@ export function MeasurementPanel() {
             value={physicsState.omega}
             peak={peakRef.current.omega}
             unit="rad/s"
-            color="#22d3ee"
+            color={CHART_COLORS.angularVel}
           />
           <Readout
             quantityKey="theta"
             label="θ ang. position"
             value={physicsState.theta}
             unit="rad"
-            color="#8b5cf6"
+            color={CHART_COLORS.momentum}
           />
 
           <ModeGate from="ap">
@@ -137,7 +138,7 @@ export function MeasurementPanel() {
               label="α ang. accel."
               value={derived.angularAcceleration}
               unit="rad/s²"
-              color="#ef4444"
+              color={CHART_COLORS.angularAcc}
             />
             <Readout
               quantityKey="tau"
@@ -145,7 +146,7 @@ export function MeasurementPanel() {
               value={derived.netTorque}
               peak={peakRef.current.torque}
               unit="N·m"
-              color="#f59e0b"
+              color={CHART_COLORS.torque}
             />
             <Readout
               quantityKey="KE"
@@ -153,7 +154,7 @@ export function MeasurementPanel() {
               value={derived.kineticEnergy}
               peak={peakRef.current.energy}
               unit="J"
-              color="#10b981"
+              color={CHART_COLORS.energy}
             />
           </ModeGate>
 
@@ -164,28 +165,28 @@ export function MeasurementPanel() {
               label="I moment"
               value={derived.momentOfInertia}
               unit="kg·m²"
-              color="#8b5cf6"
+              color={CHART_COLORS.momentum}
             />
             <Readout
               quantityKey="L"
               label="L ang. momentum"
               value={derived.angularMomentum}
               unit="kg·m²/s"
-              color="#8b5cf6"
+              color={CHART_COLORS.momentum}
             />
             <Readout
               quantityKey="tau_applied"
               label="τ_applied"
               value={derived.appliedTorque}
               unit="N·m"
-              color="#f59e0b"
+              color={CHART_COLORS.torque}
             />
             <Readout
               quantityKey="tau_f"
               label="τ_friction"
               value={derived.frictionTorque}
               unit="N·m"
-              color="#ef4444"
+              color={CHART_COLORS.angularAcc}
             />
           </ModeGate>
         </>

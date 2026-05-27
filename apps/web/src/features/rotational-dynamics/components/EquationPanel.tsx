@@ -2,6 +2,7 @@ import { useRotationalStore } from '../store/rotationalStore'
 import { useEducationalStore } from '@/stores/educationalStore'
 import { GlossaryTooltip } from '@/shared/components/scientific/GlossaryTooltip'
 import { ROTATIONAL_GLOSSARY } from '../ai/RotationalGlossary'
+import { CHART_COLORS } from '@/shared/graphing/chartConfig'
 import { formatSci } from '@/lib/math'
 import { ModeGate } from '@/shared/components/scientific/ModeGate'
 import { cn } from '@/lib/cn'
@@ -106,7 +107,7 @@ export function EquationPanel() {
         formula={inertiaFormula}
         value={formatSci(I, 3)}
         unit="kg·m²"
-        color="#8b5cf6"
+        color={CHART_COLORS.momentum}
       />
       <EquationRow
         symbol="τ"
@@ -114,7 +115,7 @@ export function EquationPanel() {
         formula="= r × F"
         value={formatSci(derived.netTorque, 3)}
         unit="N·m"
-        color="#f59e0b"
+        color={CHART_COLORS.torque}
       />
       <EquationRow
         symbol="α"
@@ -122,7 +123,7 @@ export function EquationPanel() {
         formula="= τ / I"
         value={formatSci(derived.angularAcceleration, 3)}
         unit="rad/s²"
-        color="#ef4444"
+        color={CHART_COLORS.angularAcc}
       />
       <EquationRow
         symbol="ω"
@@ -130,7 +131,7 @@ export function EquationPanel() {
         formula="= ∫α dt"
         value={formatSci(omega, 3)}
         unit="rad/s"
-        color="#22d3ee"
+        color={CHART_COLORS.angularVel}
       />
       <EquationRow
         symbol="L"
@@ -138,7 +139,7 @@ export function EquationPanel() {
         formula="= I·ω"
         value={formatSci(derived.angularMomentum, 3)}
         unit="kg·m²/s"
-        color="#8b5cf6"
+        color={CHART_COLORS.momentum}
       />
       <EquationRow
         symbol="KE"
@@ -146,18 +147,26 @@ export function EquationPanel() {
         formula="= ½Iω²"
         value={formatSci(derived.kineticEnergy, 3)}
         unit="J"
-        color="#10b981"
+        color={CHART_COLORS.energy}
       />
 
       <ModeGate from="engineering">
         <div className="pt-1 mt-1 border-t border-surface-4/50">
+          <EquationRow
+            symbol="τ_a"
+            quantityKey="tau_applied"
+            formula="= r_f × F"
+            value={formatSci(derived.appliedTorque, 3)}
+            unit="N·m"
+            color={CHART_COLORS.torque}
+          />
           <EquationRow
             symbol="τ_f"
             quantityKey="tau_f"
             formula="= −μmgR·sgn(ω)"
             value={formatSci(derived.frictionTorque, 3)}
             unit="N·m"
-            color="#ef4444"
+            color={CHART_COLORS.angularAcc}
           />
         </div>
       </ModeGate>

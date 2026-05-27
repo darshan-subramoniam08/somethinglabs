@@ -1,3 +1,4 @@
+// Platform infrastructure — not used by rotational dynamics, reserved for future simulations.
 import { useRef, useEffect } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'

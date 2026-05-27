@@ -32,4 +32,24 @@ export const ROTATIONAL_GRAPHS: GraphConfig[] = [
       { channelKey: 'kineticEnergy', label: 'KE', color: CHART_COLORS.energy, visible: true },
     ],
   },
+  {
+    id: 'angular-acceleration',
+    title: 'Angular Acceleration',
+    xLabel: 'Time',
+    xUnit: 's',
+    windowSeconds: 10,
+    series: [
+      { channelKey: 'alpha', label: 'α', color: CHART_COLORS.angularAcc, visible: true },
+    ],
+  },
+  {
+    id: 'angular-momentum',
+    title: 'Angular Momentum',
+    xLabel: 'Time',
+    xUnit: 's',
+    windowSeconds: 10,
+    series: [
+      { channelKey: 'angularMomentum', label: 'L', color: CHART_COLORS.momentum, visible: true },
+    ],
+  },
 ]

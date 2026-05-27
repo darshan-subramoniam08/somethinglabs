@@ -33,10 +33,12 @@ interface EducationalStore {
   activeChallenge: ExperimentChallenge | null
   challengePhase: ChallengePhase
   userPrediction: string
+  userPredictionIndex: number | null   // which option index the user selected
   completedChallengeIds: string[]
   setActiveChallenge: (c: ExperimentChallenge | null) => void
   setChallengePhase: (phase: ChallengePhase) => void
   setUserPrediction: (p: string) => void
+  setUserPredictionIndex: (i: number | null) => void
   markChallengeComplete: (id: string) => void
 }
 
@@ -66,11 +68,13 @@ export const useEducationalStore = create<EducationalStore>((set) => ({
   activeChallenge: null,
   challengePhase: 'intro',
   userPrediction: '',
+  userPredictionIndex: null,
   completedChallengeIds: [],
   setActiveChallenge: (c) =>
-    set({ activeChallenge: c, challengePhase: 'intro', userPrediction: '' }),
+    set({ activeChallenge: c, challengePhase: 'intro', userPrediction: '', userPredictionIndex: null }),
   setChallengePhase: (phase) => set({ challengePhase: phase }),
   setUserPrediction: (p) => set({ userPrediction: p }),
+  setUserPredictionIndex: (i) => set({ userPredictionIndex: i }),
   markChallengeComplete: (id) =>
     set((s) => ({
       completedChallengeIds: s.completedChallengeIds.includes(id)

@@ -140,8 +140,15 @@ function ConversationCard({ entry }: { entry: ConversationEntry }) {
 }
 
 function MisconceptionAlert() {
-  const misconception   = useEducationalStore((s) => s.activeMisconception)
+  const misconception      = useEducationalStore((s) => s.activeMisconception)
   const clearMisconception = useEducationalStore((s) => s.setActiveMisconception)
+
+  // Auto-dismiss after 30 seconds; reset timer whenever a new misconception arrives
+  useEffect(() => {
+    if (!misconception) return
+    const timer = setTimeout(() => clearMisconception(null), 30_000)
+    return () => clearTimeout(timer)
+  }, [misconception, clearMisconception])
 
   if (!misconception) return null
 

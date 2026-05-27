@@ -95,7 +95,9 @@ function ActiveChallengeView({ challenge, mode, onClose }: ActiveChallengeViewPr
     challengePhase,
     setChallengePhase,
     userPrediction,
+    userPredictionIndex,
     setUserPrediction,
+    setUserPredictionIndex,
     markChallengeComplete,
   } = useEducationalStore()
 
@@ -107,6 +109,7 @@ function ActiveChallengeView({ challenge, mode, onClose }: ActiveChallengeViewPr
   const handlePredictSubmit = () => {
     if (selectedOption === null) return
     setUserPrediction(challenge.predictionOptions[selectedOption])
+    setUserPredictionIndex(selectedOption)
     setChallengePhase('experiment')
   }
 
@@ -277,9 +280,42 @@ function ActiveChallengeView({ challenge, mode, onClose }: ActiveChallengeViewPr
               <p className="text-2xs font-bold uppercase tracking-[0.1em] text-accent-violet">
                 {PHASE_LABELS.reflect}
               </p>
+
+              {/* Prediction outcome */}
+              {userPredictionIndex !== null && (
+                <div className={cn(
+                  'p-3 rounded-xl border',
+                  userPredictionIndex === challenge.predictionCorrectIndex
+                    ? 'bg-accent-green/5 border-accent-green/25'
+                    : 'bg-accent-amber/5 border-accent-amber/25',
+                )}>
+                  {userPredictionIndex === challenge.predictionCorrectIndex ? (
+                    <div className="flex items-center gap-2">
+                      <CheckCircle size={13} className="text-accent-green shrink-0" />
+                      <p className="text-xs font-semibold text-accent-green">Your prediction was correct!</p>
+                    </div>
+                  ) : (
+                    <>
+                      <p className="text-2xs font-bold text-accent-amber uppercase tracking-wide mb-1.5">
+                        Prediction check
+                      </p>
+                      <p className="text-2xs text-text-muted">You predicted:</p>
+                      <p className="text-xs text-text-secondary italic mb-2">
+                        "{challenge.predictionOptions[userPredictionIndex]}"
+                      </p>
+                      <p className="text-2xs text-text-muted">Correct answer:</p>
+                      <p className="text-xs text-text-primary font-medium">
+                        "{challenge.predictionOptions[challenge.predictionCorrectIndex]}"
+                      </p>
+                    </>
+                  )}
+                </div>
+              )}
+
               <p className="text-xs text-text-secondary leading-relaxed">
                 {challenge.reflectionPrompt}
               </p>
+
               {/* AI explanation */}
               {challenge.aiExplanation[mode] && (
                 <div className="p-3 rounded-xl bg-accent-cyan/5 border border-accent-cyan/20">

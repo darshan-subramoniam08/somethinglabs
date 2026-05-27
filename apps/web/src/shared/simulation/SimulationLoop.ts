@@ -1,5 +1,7 @@
-// Fixed-timestep game loop with rendering interpolation.
+// Platform infrastructure — not used by rotational dynamics, reserved for future simulations.
+// Rotational dynamics drives physics through SimulationStepper (useFrame) instead.
 //
+// Fixed-timestep game loop with rendering interpolation.
 // Physics runs at PHYSICS_HZ (deterministic). RAF callback fires at display
 // rate (60/120Hz). The accumulator drains in fixed steps to prevent the
 // "spiral of death" and ensure physics reproducibility regardless of frame rate.

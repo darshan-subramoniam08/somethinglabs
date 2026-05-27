@@ -12,11 +12,12 @@ interface RotationalStore {
   showForceArrow:     boolean
   showVelocityTrail:  boolean
   showAngularAccArc:  boolean   // conceptual α arc overlay
+  showVelocityRing:   boolean   // ω pulse ring overlay
 
   updateParam: <K extends keyof RotationalParams>(key: K, value: RotationalParams[K]) => void
   setPhysicsState: (state: RotationalState, derived: RotationalDerived) => void
   resetPhysics: () => void
-  toggleArrow: (type: 'torque' | 'force' | 'trail' | 'alphaArc') => void
+  toggleArrow: (type: 'torque' | 'force' | 'trail' | 'alphaArc' | 'ring') => void
 }
 
 export const useRotationalStore = create<RotationalStore>((set) => ({
@@ -27,6 +28,7 @@ export const useRotationalStore = create<RotationalStore>((set) => ({
   showForceArrow:    true,
   showVelocityTrail: true,
   showAngularAccArc: false,
+  showVelocityRing:  false,
 
   updateParam: (key, value) =>
     set((s) => ({ params: { ...s.params, [key]: value } })),
@@ -43,5 +45,6 @@ export const useRotationalStore = create<RotationalStore>((set) => ({
       showForceArrow:    type === 'force'     ? !s.showForceArrow    : s.showForceArrow,
       showVelocityTrail: type === 'trail'     ? !s.showVelocityTrail : s.showVelocityTrail,
       showAngularAccArc: type === 'alphaArc'  ? !s.showAngularAccArc : s.showAngularAccArc,
+      showVelocityRing:  type === 'ring'      ? !s.showVelocityRing  : s.showVelocityRing,
     })),
 }))

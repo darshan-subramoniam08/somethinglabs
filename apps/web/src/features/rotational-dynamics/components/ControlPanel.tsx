@@ -1,6 +1,7 @@
 import { PanelSection, Slider, Toggle } from '@/shared/components/ui'
 import { useRotationalStore } from '../store/rotationalStore'
 import { useSettingsStore } from '@/stores/settingsStore'
+import { CHART_COLORS } from '@/shared/graphing/chartConfig'
 import { ModeGate } from '@/shared/components/scientific/ModeGate'
 
 type GeometryOption = 'disk' | 'ring' | 'rod'
@@ -14,7 +15,7 @@ const GEOMETRIES: Array<{ id: GeometryOption; label: string }> = [
 export function ControlPanel() {
   const {
     params, updateParam,
-    showTorqueArrow, showForceArrow, showVelocityTrail, showAngularAccArc,
+    showTorqueArrow, showForceArrow, showVelocityTrail, showAngularAccArc, showVelocityRing,
     toggleArrow,
   } = useRotationalStore()
   const { timeScale, setTimeScale, showExperimentalNoise, toggleNoise } = useSettingsStore()
@@ -52,7 +53,7 @@ export function ControlPanel() {
             max={10}
             step={0.1}
             unit="kg"
-            color="#3b82f6"
+            color={CHART_COLORS.force}
             onChange={(v) => updateParam('mass', v)}
           />
           <Slider
@@ -62,7 +63,7 @@ export function ControlPanel() {
             max={2}
             step={0.05}
             unit="m"
-            color="#8b5cf6"
+            color={CHART_COLORS.momentum}
             onChange={(v) => updateParam('radius', v)}
           />
         </div>
@@ -78,7 +79,7 @@ export function ControlPanel() {
             max={20}
             step={0.5}
             unit="N"
-            color="#3b82f6"
+            color={CHART_COLORS.force}
             onChange={(v) => updateParam('appliedForce', v)}
           />
           <Slider
@@ -88,7 +89,7 @@ export function ControlPanel() {
             max={params.radius}
             step={0.05}
             unit="m"
-            color="#3b82f6"
+            color={CHART_COLORS.force}
             onChange={(v) => updateParam('forceRadius', Math.min(v, params.radius))}
           />
         </div>
@@ -102,7 +103,7 @@ export function ControlPanel() {
             min={0}
             max={1}
             step={0.01}
-            color="#ef4444"
+            color={CHART_COLORS.angularAcc}
             onChange={(v) => updateParam('frictionCoefficient', v)}
           />
         </PanelSection>
@@ -116,7 +117,7 @@ export function ControlPanel() {
           max={5}
           step={0.1}
           unit="×"
-          color="#10b981"
+          color={CHART_COLORS.energy}
           onChange={setTimeScale}
         />
       </PanelSection>
@@ -142,6 +143,11 @@ export function ControlPanel() {
             checked={showAngularAccArc}
             onChange={() => toggleArrow('alphaArc')}
             label="α acceleration arc"
+          />
+          <Toggle
+            checked={showVelocityRing}
+            onChange={() => toggleArrow('ring')}
+            label="ω velocity ring"
           />
         </div>
       </PanelSection>

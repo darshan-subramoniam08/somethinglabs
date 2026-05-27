@@ -2,6 +2,7 @@ import { useRef, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useRotationalStore } from '../store/rotationalStore'
+import { useEducationalStore } from '@/stores/educationalStore'
 
 const ARC_SEGMENTS = 32
 const ARC_Y        = 0.18   // just above the disk surface
@@ -47,8 +48,10 @@ export function AngularAccelerationArc() {
     if (coneRef.current) coneRef.current.visible = true
 
     const t = Math.min(Math.abs(alpha) / 15, 1)
-    matRef.current.opacity = 0.4 + t * 0.5
-    coneMat.opacity        = 0.4 + t * 0.5
+    const isHighlighted = useEducationalStore.getState().highlightedQuantity === 'alpha'
+    const baseOpacity = 0.4 + t * 0.5
+    matRef.current.opacity = isHighlighted ? Math.min(baseOpacity * 1.6, 1) : baseOpacity
+    coneMat.opacity        = isHighlighted ? Math.min(baseOpacity * 1.6, 1) : baseOpacity
 
     const arcRadius  = 0.45 + t * 0.25
     const sign       = Math.sign(alpha)
@@ -92,8 +95,8 @@ export function AngularVelocityRing() {
   )
 
   useFrame(({ clock }) => {
-    const { showAngularAccArc, physicsState } = useRotationalStore.getState()
-    if (!showAngularAccArc) {
+    const { showVelocityRing, physicsState } = useRotationalStore.getState()
+    if (!showVelocityRing) {
       ringMat.current.opacity = 0
       return
     }

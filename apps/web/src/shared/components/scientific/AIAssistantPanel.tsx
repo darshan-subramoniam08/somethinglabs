@@ -2,15 +2,22 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Send, Sparkles, ChevronDown, RefreshCw, Zap } from 'lucide-react'
 import { useAI } from '@/shared/ai/AIContext'
+import type { StreamingAIService, AISource } from '@/shared/ai/AIService'
 import { useEducationalStore } from '@/stores/educationalStore'
 import type { ConversationEntry } from '@/stores/educationalStore'
 import type { SimulationContext } from '@/types/ai'
 import { cn } from '@/lib/cn'
 
 const MODE_LABELS = {
-  beginner:    { label: 'Beginner',    color: 'text-accent-green',  border: 'border-accent-green/30', bg: 'bg-accent-green/8' },
-  ap:          { label: 'AP',          color: 'text-accent-blue',   border: 'border-accent-blue/30',  bg: 'bg-accent-blue/8' },
+  beginner:    { label: 'Beginner',    color: 'text-accent-green',  border: 'border-accent-green/30',  bg: 'bg-accent-green/8' },
+  ap:          { label: 'AP',          color: 'text-accent-blue',   border: 'border-accent-blue/30',   bg: 'bg-accent-blue/8' },
   engineering: { label: 'Engineering', color: 'text-accent-violet', border: 'border-accent-violet/30', bg: 'bg-accent-violet/8' },
+}
+
+const SOURCE_LABELS: Record<AISource, { label: string; dot: string }> = {
+  claude:  { label: 'Claude',      dot: 'bg-accent-cyan' },
+  stub:    { label: 'SmartStub',   dot: 'bg-accent-amber' },
+  offline: { label: 'Offline',     dot: 'bg-text-muted' },
 }
 
 interface AIAssistantPanelProps {
@@ -30,6 +37,16 @@ function TypingDots() {
         />
       ))}
     </div>
+  )
+}
+
+function SourceBadge({ source }: { source: AISource }) {
+  const s = SOURCE_LABELS[source]
+  return (
+    <span className="inline-flex items-center gap-1 text-2xs text-text-muted">
+      <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', s.dot)} />
+      {s.label}
+    </span>
   )
 }
 
@@ -55,7 +72,18 @@ function ConversationCard({ entry }: { entry: ConversationEntry }) {
       {/* Response body */}
       <div className="px-3 py-2.5">
         {entry.isLoading ? (
-          <TypingDots />
+          entry.streamingBody ? (
+            <p className="text-xs text-text-secondary leading-relaxed whitespace-pre-wrap">
+              {entry.streamingBody}
+              <motion.span
+                className="inline-block w-0.5 h-3.5 ml-0.5 bg-accent-cyan align-middle"
+                animate={{ opacity: [1, 0] }}
+                transition={{ duration: 0.6, repeat: Infinity }}
+              />
+            </p>
+          ) : (
+            <TypingDots />
+          )
         ) : entry.response ? (
           <>
             <p className="text-xs font-semibold text-text-primary mb-1.5 leading-snug">
@@ -120,19 +148,18 @@ function ConversationCard({ entry }: { entry: ConversationEntry }) {
         ) : null}
       </div>
 
-      {/* Footer: level badge */}
+      {/* Footer: level badge + source */}
       {entry.response && !entry.isLoading && (
-        <div className="px-3 pb-2">
+        <div className="px-3 pb-2 flex items-center justify-between">
           <span
             className={cn(
               'inline-block text-2xs font-semibold px-2 py-0.5 rounded-full border',
-              modeStyle.color,
-              modeStyle.border,
-              modeStyle.bg,
+              modeStyle.color, modeStyle.border, modeStyle.bg,
             )}
           >
             {modeStyle.label}
           </span>
+          {entry.source && <SourceBadge source={entry.source} />}
         </div>
       )}
     </motion.div>
@@ -143,7 +170,6 @@ function MisconceptionAlert() {
   const misconception      = useEducationalStore((s) => s.activeMisconception)
   const clearMisconception = useEducationalStore((s) => s.setActiveMisconception)
 
-  // Auto-dismiss after 30 seconds; reset timer whenever a new misconception arrives
   useEffect(() => {
     if (!misconception) return
     const timer = setTimeout(() => clearMisconception(null), 30_000)
@@ -182,13 +208,16 @@ function MisconceptionAlert() {
 
 export function AIAssistantPanel({ context, chips }: AIAssistantPanelProps) {
   const ai = useAI()
-  const { conversationHistory, addConversation, updateConversation, clearConversation } =
+  const { conversationHistory, addConversation, updateConversation, appendStreamingBody, clearConversation } =
     useEducationalStore()
 
   const [inputValue, setInputValue] = useState('')
   const [isAsking, setIsAsking]     = useState(false)
-  const scrollRef = useRef<HTMLDivElement>(null)
-  const inputRef  = useRef<HTMLInputElement>(null)
+  const scrollRef  = useRef<HTMLDivElement>(null)
+  const cancelRef  = useRef<(() => void) | null>(null)
+
+  // Check if the service supports streaming
+  const isStreaming = typeof (ai as StreamingAIService).answerWhyStreaming === 'function'
 
   // Auto-scroll to newest entry
   useEffect(() => {
@@ -197,32 +226,54 @@ export function AIAssistantPanel({ context, chips }: AIAssistantPanelProps) {
     }
   }, [conversationHistory.length])
 
+  // Cleanup streaming on unmount
+  useEffect(() => () => { cancelRef.current?.() }, [])
+
   const ask = useCallback(
-    async (question: string) => {
+    (question: string) => {
       if (!question.trim() || isAsking) return
       setIsAsking(true)
       setInputValue('')
 
       const id = `conv-${Date.now()}`
-      addConversation({ id, question, response: null, isLoading: true, timestamp: Date.now() })
+      addConversation({ id, question, response: null, isLoading: true, timestamp: Date.now(), streamingBody: '' })
 
-      try {
-        const response = await ai.answerWhy(question, context, context.mode)
-        updateConversation(id, { response, isLoading: false })
-      } catch {
-        updateConversation(id, {
-          response: {
-            headline: 'Unable to fetch explanation',
-            body: 'Check the AI service connection.',
-            level: context.mode,
+      if (isStreaming) {
+        cancelRef.current = (ai as StreamingAIService).answerWhyStreaming(
+          question,
+          context,
+          context.mode,
+          (chunk) => appendStreamingBody(id, chunk),
+          (explanation, source) => {
+            updateConversation(id, { response: explanation, isLoading: false, streamingBody: undefined, source })
+            setIsAsking(false)
           },
-          isLoading: false,
-        })
-      } finally {
-        setIsAsking(false)
+          (error) => {
+            updateConversation(id, {
+              response: { headline: 'Error', body: error.message, level: context.mode },
+              isLoading: false,
+              streamingBody: undefined,
+              source: 'offline',
+            })
+            setIsAsking(false)
+          },
+        )
+      } else {
+        ai.answerWhy(question, context, context.mode)
+          .then((response) => {
+            updateConversation(id, { response, isLoading: false, source: 'stub' })
+          })
+          .catch(() => {
+            updateConversation(id, {
+              response: { headline: 'Unable to fetch explanation', body: 'Check the AI service connection.', level: context.mode },
+              isLoading: false,
+              source: 'offline',
+            })
+          })
+          .finally(() => setIsAsking(false))
       }
     },
-    [ai, context, isAsking, addConversation, updateConversation]
+    [ai, context, isAsking, isStreaming, addConversation, updateConversation, appendStreamingBody],
   )
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -245,16 +296,25 @@ export function AIAssistantPanel({ context, chips }: AIAssistantPanelProps) {
             {modeStyle.label} mode
           </span>
         </div>
-        {conversationHistory.length > 0 && (
-          <button
-            onClick={clearConversation}
-            className="flex items-center gap-1 text-2xs text-text-muted hover:text-text-secondary transition-colors"
-            title="Clear conversation"
-          >
-            <RefreshCw size={9} />
-            Clear
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          {/* Live source indicator */}
+          {isStreaming && (
+            <span className="inline-flex items-center gap-1 text-2xs text-text-muted">
+              <span className="w-1.5 h-1.5 rounded-full bg-accent-cyan animate-pulse-slow" />
+              Claude
+            </span>
+          )}
+          {conversationHistory.length > 0 && (
+            <button
+              onClick={clearConversation}
+              className="flex items-center gap-1 text-2xs text-text-muted hover:text-text-secondary transition-colors"
+              title="Clear conversation"
+            >
+              <RefreshCw size={9} />
+              Clear
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Misconception alert */}
@@ -262,7 +322,7 @@ export function AIAssistantPanel({ context, chips }: AIAssistantPanelProps) {
         <MisconceptionAlert />
       </AnimatePresence>
 
-      {/* Context chips */}
+      {/* Context chips / suggested questions */}
       <div className="flex flex-wrap gap-1.5">
         {chips.map((chip) => (
           <button
@@ -305,7 +365,6 @@ export function AIAssistantPanel({ context, chips }: AIAssistantPanelProps) {
       {/* Input */}
       <form onSubmit={handleSubmit} className="flex gap-2 items-center">
         <input
-          ref={inputRef}
           type="text"
           value={inputValue}
           onChange={(e) => setInputValue(e.target.value)}

@@ -7,6 +7,8 @@ export interface ConversationEntry {
   response: Explanation | null
   isLoading: boolean
   timestamp: number
+  streamingBody?: string   // accumulated text during SSE stream; cleared on completion
+  source?: 'claude' | 'stub' | 'offline'  // which backend answered
 }
 
 interface EducationalStore {
@@ -23,6 +25,7 @@ interface EducationalStore {
   conversationHistory: ConversationEntry[]
   addConversation: (entry: ConversationEntry) => void
   updateConversation: (id: string, updates: Partial<ConversationEntry>) => void
+  appendStreamingBody: (id: string, chunk: string) => void
   clearConversation: () => void
 
   // Active misconception alert
@@ -58,6 +61,12 @@ export const useEducationalStore = create<EducationalStore>((set) => ({
     set((s) => ({
       conversationHistory: s.conversationHistory.map((e) =>
         e.id === id ? { ...e, ...updates } : e
+      ),
+    })),
+  appendStreamingBody: (id, chunk) =>
+    set((s) => ({
+      conversationHistory: s.conversationHistory.map((e) =>
+        e.id === id ? { ...e, streamingBody: (e.streamingBody ?? '') + chunk } : e
       ),
     })),
   clearConversation: () => set({ conversationHistory: [] }),

@@ -1,0 +1,58 @@
+import type { ConceptGlossaryEntry } from '@/types/ai'
+
+export const DIFFUSION_GLOSSARY: Record<string, ConceptGlossaryEntry> = {
+  diffusion: {
+    symbol:          'D',
+    name:            'Diffusion',
+    definition:      'Net movement of particles from high concentration to low concentration due to random thermal motion.',
+    equation:        'J = -D · (dC/dx)',
+    intuition:       'Like perfume spreading through a room — molecules randomly collide and drift, net movement goes "downhill" in concentration.',
+    relatedConcepts: ['Fick', 'osmosis', 'concentration'],
+    color:           '#f59e0b',
+  },
+  osmosis: {
+    symbol:          'π',
+    name:            'Osmosis',
+    definition:      'Diffusion of solvent through a semi-permeable membrane toward higher solute concentration.',
+    equation:        'π = iMRT',
+    intuition:       'Water flows through the membrane to dilute the concentrated side — it "wants" to equalize concentration.',
+    relatedConcepts: ['membrane', 'concentration', 'pressure'],
+    color:           '#22d3ee',
+  },
+  fick: {
+    symbol:          'J',
+    name:            "Fick's First Law",
+    definition:      'Diffusion flux is proportional to the negative concentration gradient.',
+    equation:        'J = -D · ΔC/Δx',
+    intuition:       'Steeper concentration difference → faster net flow. Zero gradient → zero net flow (equilibrium).',
+    relatedConcepts: ['diffusion', 'concentration', 'D'],
+    color:           '#8b5cf6',
+  },
+  stokesEinstein: {
+    symbol:          'D',
+    name:            'Stokes-Einstein Equation',
+    definition:      'Relates diffusion coefficient to temperature, viscosity, and particle size.',
+    equation:        'D = kT / (6πηr)',
+    intuition:       'Higher temperature → more energy → faster diffusion. Larger particles and more viscous fluids → slower diffusion.',
+    relatedConcepts: ['diffusion', 'temperature', 'viscosity'],
+    color:           '#10b981',
+  },
+  concentration: {
+    symbol:          'C',
+    name:            'Concentration',
+    definition:      'Amount of solute per unit volume in a region.',
+    equation:        'C = n / V',
+    intuition:       'More solute particles in a smaller space = higher concentration. The gradient between sides drives diffusion.',
+    relatedConcepts: ['diffusion', 'osmosis', 'equilibrium'],
+    color:           '#f59e0b',
+  },
+  equilibrium: {
+    symbol:          'Ceq',
+    name:            'Equilibrium',
+    definition:      'State where concentration is equal on both sides — net flux is zero.',
+    equation:        'ΔC = 0 → J = 0',
+    intuition:       'Particles still move, but in equal numbers in both directions. No more net transport.',
+    relatedConcepts: ['concentration', 'diffusion', 'flux'],
+    color:           '#10b981',
+  },
+}

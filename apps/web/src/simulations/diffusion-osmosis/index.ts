@@ -1,0 +1,5 @@
+export { DiffusionOsmosisPlugin } from './plugin'
+export { DiffusionEngine } from './engine/DiffusionEngine'
+export { useDiffusionStore } from './store/diffusionStore'
+export type { DiffusionState, DiffusionParams, Particle, MembraneConfig } from './engine/DiffusionTypes'
+export { DEFAULT_PARAMS } from './engine/DiffusionTypes'

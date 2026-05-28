@@ -425,6 +425,106 @@ function generalExplanation(
   }
 }
 
+// ---------- diffusion domain handler ----------
+
+function diffusionExplanation(
+  question: string,
+  context: SimulationContext,
+  level: ExpertiseLevel
+): Explanation {
+  const q = question.toLowerCase()
+
+  // Detect concept from the question
+  const isOsmosis      = q.match(/osmosis|solvent|water|membrane|semi/)
+  const isFick         = q.match(/fick|flux|rate|j =|dC/)
+  const isEquilibrium  = q.match(/equilibrium|stopped|equal|balance|no more/)
+  const isTemp         = q.match(/temperature|faster|slower|speed|kinetic/)
+  const isPermeability = q.match(/membrane|permeable|pore|cross/)
+
+  // Geometry param holds the concentration info in our diffusion context mapping
+  const geometry = context.params.geometry ?? ''
+  const [leftStr, rightStr] = geometry.toString().split(' / ')
+  const leftC  = parseInt(leftStr  ?? '0') || 0
+  const rightC = parseInt(rightStr?.replace(' right', '') ?? '0') || 0
+  const temp   = context.params.appliedForce  // temperature mapped here
+  const deltaC = leftC - rightC
+
+  if (isEquilibrium) {
+    return {
+      headline: 'Why did diffusion stop?',
+      body: {
+        beginner:    'Diffusion stops when concentration is equal on both sides. Particles still move randomly, but now as many cross left-to-right as right-to-left — the net movement is zero.',
+        ap:          'At equilibrium, ΔC = 0, so Fick\'s Law gives J = -D·(dC/dx) = 0. Individual particles continue random Brownian motion, but the net flux is zero. This is dynamic equilibrium, not static rest.',
+        engineering: 'The Wiener-process model continues generating crossings in both directions, but they balance. The concentration field has reached its maximum entropy state. Note the stochastic fluctuations in the flux graph — even at equilibrium, there is statistical noise around J = 0.',
+        research:    'Equilibrium is the thermodynamic minimum-free-energy state: ΔG = 0. The diffusion equation ∂C/∂t = D∇²C has its steady-state solution ∂C/∂t = 0, satisfied when ∇²C = 0 (constant concentration field in symmetric geometry).',
+      }[level] ?? 'Diffusion stops when there is no concentration gradient left to drive it.',
+      equations:       ['J = -D · ΔC/Δx', 'At equilibrium: ΔC = 0, J = 0'],
+      level,
+      relatedConcepts: ['diffusion', 'Fick\'s law', 'concentration'],
+    }
+  }
+
+  if (isFick) {
+    return {
+      headline: "Fick's First Law",
+      body: {
+        beginner:    'Diffusion rate is proportional to the concentration difference. A steeper gradient = faster movement. This is Fick\'s Law.',
+        ap:          `J = -D · (dC/dx) where D is the diffusion coefficient, C is concentration, x is position. Currently ΔC = ${deltaC} particles across the membrane. Higher ΔC → higher flux.`,
+        engineering: `J = -D · ΔC/Δx. D = kT/(6πηr) (Stokes-Einstein). With T = ${temp} K, D ≈ ${(1.38e-23 * temp / (6 * Math.PI * 1e-3 * 0.22e-9) * 1e10).toFixed(2)} × 10⁻¹⁰ m²/s (for the solute radius). The stochastic simulation approximates this via √(2D·Δt) step amplitude.`,
+        research:    'The diffusion equation ∂C/∂t = D∇²C is the continuum limit of the Wiener process. Fick\'s first law is J = -D∇C. Fick\'s second law governs time evolution: ∂C/∂t = D∇²C (heat equation in concentration).',
+      }[level] ?? '',
+      equations:       ['J = -D · dC/dx', 'D = kT / (6πηr)'],
+      level,
+      relatedConcepts: ['diffusion coefficient', 'concentration gradient', 'Stokes-Einstein'],
+    }
+  }
+
+  if (isTemp) {
+    return {
+      headline: 'Temperature and diffusion rate',
+      body: {
+        beginner:    'Higher temperature means particles have more kinetic energy — they move faster and bump into the membrane more often, so equilibrium is reached faster. The final equilibrium is the same regardless of temperature.',
+        ap:          `D ∝ T (from D = kT/6πηr). At ${temp} K, D is proportional to ${temp}/300 = ${(temp/300).toFixed(2)} times the room-temperature value. This scales the diffusion rate proportionally — equilibrium is reached ${(temp/300).toFixed(2)}× faster.`,
+        engineering: 'D = kT/(6πηr). The step amplitude in the Wiener process is √(2D·Δt) ∝ √T. Doubling temperature multiplies D by 2, but only multiplies step size by √2. This is why diffusion scales as √T in terms of mean displacement per step.',
+        research:    'The Einstein relation D = μkT (where μ is mobility) connects thermal energy kT to the diffusion coefficient. Temperature appears through the equipartition theorem: ½m⟨v²⟩ = ½kT per degree of freedom.',
+      }[level] ?? '',
+      equations:       ['D = kT / (6πηr)', 'D ∝ T'],
+      level,
+      deepDive:        'The Stokes-Einstein equation breaks down at very high temperatures where the viscosity changes significantly with temperature (non-Newtonian effects).',
+    }
+  }
+
+  if (isPermeability || isOsmosis) {
+    return {
+      headline: 'How does the membrane control transport?',
+      body: {
+        beginner:    'The membrane acts like a filter with pores. Impermeable = no pores, nothing gets through. Semi-permeable = only small particles (solvent) fit through the pores. Fully permeable = everything passes freely.',
+        ap:          'Semi-permeable membranes allow solvent to pass but block solute. This creates osmotic pressure π = iMRT as solvent flows toward the more concentrated side to equalize chemical potential.',
+        engineering: 'In this simulation, permeability is a probability filter: when a particle attempts to cross, it succeeds with probability = permeability coefficient. This approximates membrane transport kinetics without explicit pore geometry simulation.',
+        research:    'The solute rejection coefficient σ = 1 - (solute flux / solvent flux) characterizes membrane selectivity. In biological membranes, selective transport is mediated by protein channels (aquaporins for water, specific transporters for ions).',
+      }[level] ?? '',
+      equations:       ['π = iMRT', 'σ = 1 - C_solute/C_solvent'],
+      level,
+      relatedConcepts: ['osmosis', 'osmotic pressure', 'selective permeability'],
+    }
+  }
+
+  // Default diffusion explanation
+  const concentration = `${leftC} left / ${rightC} right`
+  return {
+    headline: 'Why do particles diffuse?',
+    body: {
+      beginner:    `Particles are constantly moving randomly due to thermal energy. When there are more on one side (${concentration} right now), more random movements happen to cross toward the lower-concentration side. It's not that particles "want" to move — it's pure statistics.`,
+      ap:          `Diffusion is driven by the concentration gradient ΔC = ${deltaC} particles. Fick's First Law: J = -D·(ΔC/Δx). The high-concentration side has more particles hitting the membrane per unit time, so net crossings flow from left to right until ΔC = 0.`,
+      engineering: `Each particle executes a random walk: position update Δx = √(2D·Δt)·ξ where ξ~N(0,1). The apparent directional drift emerges statistically from asymmetric particle density at the membrane. No individual particle "knows" about the gradient — the gradient manifests in ensemble behavior.`,
+      research:    `The macroscopic Fick's law J = -D∇C emerges from the microscopic Langevin equation ẋ = √(2D)·W(t) where W(t) is white noise (Wiener process). The Fokker-Planck equation governing the probability density P(x,t): ∂P/∂t = D∇²P is identical in form to the diffusion equation.`,
+    }[level] ?? '',
+    equations:       ['J = -D·dC/dx', 'Δx = √(2Ddt)·ξ'],
+    level,
+    relatedConcepts: ['Fick\'s law', 'Brownian motion', 'concentration gradient'],
+  }
+}
+
 // ---------- main service ----------
 
 export class SmartStubAIService implements AIService {
@@ -444,6 +544,12 @@ export class SmartStubAIService implements AIService {
     level: ExpertiseLevel
   ): Promise<Explanation> {
     await delay(400 + Math.random() * 300)
+
+    // Route to domain-appropriate responses
+    if (context.simulationId === 'diffusion-osmosis') {
+      return diffusionExplanation(question, context, level)
+    }
+
     const concept = detectConcept(question)
     if (concept === 'experiment') {
       const suggestion = experimentSuggestion(context.snapshot, context.params, level)

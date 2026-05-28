@@ -1,4 +1,4 @@
-export { RotationalDynamicsLab } from './RotationalDynamicsLab'
+export { RotationalDynamicsPlugin } from './plugin'
 export { RotationalPhysicsEngine } from './engine/RotationalPhysics'
 export { useRotationalStore } from './store/rotationalStore'
 export type {

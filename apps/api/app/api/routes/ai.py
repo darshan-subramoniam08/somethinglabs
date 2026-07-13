@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import time as _time
 from collections import defaultdict
 
@@ -15,6 +16,27 @@ router = APIRouter()
 _rate_limits: dict[str, list[float]] = defaultdict(list)
 _RATE_LIMIT = 30
 _RATE_WINDOW = 60
+
+
+# ---------- Gemini rate-limit backoff ----------
+def _is_rate_limit(e: Exception) -> bool:
+    s = str(e)
+    return "429" in s or "RESOURCE_EXHAUSTED" in s
+
+
+def _call_gemini_with_backoff(fn, max_retries: int = 3):
+    """Retry a Gemini call on genuine 429s with exponential backoff + jitter."""
+    for attempt in range(max_retries):
+        try:
+            return fn()
+        except Exception as e:  # noqa: BLE001
+            if _is_rate_limit(e):
+                if attempt == max_retries - 1:
+                    raise
+                delay = (2 ** attempt) + random.uniform(0, 1)
+                _time.sleep(delay)
+            else:
+                raise
 
 
 def _check_rate_limit(key: str = "global") -> bool:
@@ -117,19 +139,29 @@ async def chat(req: ChatRequest) -> ChatResponse:
         from google.genai import types
 
         client = genai.Client(api_key=api_key)
-        response = client.models.generate_content(
-            model="gemini-2.0-flash",
+        response = _call_gemini_with_backoff(lambda: client.models.generate_content(
+            model="gemini-2.5-flash",
             contents=req.question,
             config=types.GenerateContentConfig(
                 system_instruction=_build_system(req.simulationId, req.level, req.context),
                 max_output_tokens=500,
                 temperature=0.7,
+                # 2.5-flash "thinks" by default, which eats the token budget; disable
+                # it so the full budget goes to the tutoring response.
+                thinking_config=types.ThinkingConfig(thinking_budget=0),
             ),
-        )
+        ))
         body = (response.text or "").strip()
         _cache[ckey] = (body, _time.time())
         return ChatResponse(headline=_extract_headline(body), body=body, level=req.level, source="gemini")
     except Exception as e:  # noqa: BLE001
+        if _is_rate_limit(e):
+            return ChatResponse(
+                headline="Rate limited",
+                body="Gemini rate limit reached — please wait a moment and try again.",
+                level=req.level,
+                source="stub",
+            )
         return ChatResponse(headline="AI error", body=f"Gemini request failed: {str(e)}", level=req.level, source="stub")
 
 
@@ -153,15 +185,17 @@ async def chat_stream(req: ChatRequest):
             from google.genai import types
 
             client = genai.Client(api_key=api_key)
-            stream = client.models.generate_content_stream(
-                model="gemini-2.0-flash",
+            stream = _call_gemini_with_backoff(lambda: client.models.generate_content_stream(
+                model="gemini-2.5-flash",
                 contents=req.question,
                 config=types.GenerateContentConfig(
                     system_instruction=_build_system(req.simulationId, req.level, req.context),
                     max_output_tokens=500,
                     temperature=0.7,
+                    # Disable default "thinking" so tokens go to the response, not reasoning.
+                    thinking_config=types.ThinkingConfig(thinking_budget=0),
                 ),
-            )
+            ))
             full_text = ""
             for chunk in stream:
                 if chunk.text:
@@ -169,6 +203,9 @@ async def chat_stream(req: ChatRequest):
                     yield f"data: {json.dumps({'delta': chunk.text})}\n\n"
             yield f"data: {json.dumps({'done': True, 'headline': _extract_headline(full_text), 'source': 'gemini'})}\n\n"
         except Exception as e:  # noqa: BLE001
-            yield f"data: {json.dumps({'error': str(e)})}\n\n"
+            if _is_rate_limit(e):
+                yield f"data: {json.dumps({'error': 'rate_limited', 'message': 'Gemini rate limit reached — please wait a moment and try again.'})}\n\n"
+            else:
+                yield f"data: {json.dumps({'error': str(e)})}\n\n"
 
     return StreamingResponse(_generate(), media_type="text/event-stream")

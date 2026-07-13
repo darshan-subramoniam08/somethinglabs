@@ -19,6 +19,7 @@ import {
   RotationalTimelineScrubber,
   RotationalExperimentComparison,
   RotationalLabNotebook,
+  RotationalIntegratorComparison,
 } from './components/D5Panels'
 import { RotationalLifecycle } from './LifecycleComponent'
 import { LabProvider } from './LabContext'
@@ -181,6 +182,16 @@ export const RotationalDynamicsPlugin: SimulationPlugin = {
         collapsible: true,
         defaultOpen: false,
       },
+      {
+        id:          'integrator-comparison',
+        title:       'Integrator Comparison',
+        component:   RotationalIntegratorComparison,
+        sidebar:     'left',
+        order:       5,
+        collapsible: true,
+        defaultOpen: false,
+        modeFrom:    'engineering',
+      },
     ]
   },
 
@@ -231,7 +242,7 @@ export const RotationalDynamicsPlugin: SimulationPlugin = {
   },
 
   getMisconceptionRules() {
-    return []  // Handled by AI service (SmartStubAIService / ClaudeProvider)
+    return []  // Handled by AI service (SmartStubAIService / GeminiAIService)
   },
 
   buildAIContext(): SimulationContext {

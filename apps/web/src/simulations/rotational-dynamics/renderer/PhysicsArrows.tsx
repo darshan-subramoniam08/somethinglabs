@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useRotationalStore } from '../store/rotationalStore'
 import { useEducationalStore } from '@/stores/educationalStore'
+import { useHighlightStore } from '@/stores/highlightStore'
 
 const FORCE_SCALE  = 0.12  // N → world units
 const TORQUE_SCALE = 0.18  // N·m → world units
@@ -42,9 +43,11 @@ export function ForceArrow() {
     const len = forceMag * FORCE_SCALE
     arrow.setLength(Math.max(len, 0.05), len * 0.28, len * 0.14)
 
-    // Highlight pulse when tau or force is hovered
-    const highlighted = useEducationalStore.getState().highlightedQuantity
+    // Highlight pulse when tau or force is hovered or AI-highlighted
+    const highlighted       = useEducationalStore.getState().highlightedQuantity
+    const activeHighlights  = useHighlightStore.getState().activeHighlights
     const isHighlighted = highlighted === 'tau' || highlighted === 'tau_applied'
+      || activeHighlights.includes('tau') || activeHighlights.includes('tau_applied')
     const baseColor = appliedForce >= 0 ? 0x3b82f6 : 0xef4444
     const glowColor = appliedForce >= 0 ? 0x60a5fa : 0xf87171
 
@@ -83,9 +86,10 @@ export function TorqueArrow() {
     const len = Math.abs(netTorque) * TORQUE_SCALE
     arrow.setLength(Math.max(len, 0.08), len * 0.3, len * 0.15)
 
-    // Highlight pulse when tau is hovered
-    const highlighted = useEducationalStore.getState().highlightedQuantity
-    const isHighlighted = highlighted === 'tau'
+    // Highlight pulse when tau is hovered or AI-highlighted
+    const highlighted      = useEducationalStore.getState().highlightedQuantity
+    const activeHighlights = useHighlightStore.getState().activeHighlights
+    const isHighlighted = highlighted === 'tau' || activeHighlights.includes('tau')
 
     const lineMat = arrow.line.material as THREE.LineBasicMaterial
     const coneMat = arrow.cone.material as THREE.MeshBasicMaterial

@@ -2,7 +2,7 @@ import { useState, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { BookOpen, Sparkles, RefreshCw } from 'lucide-react'
 import { useAI } from '@/shared/ai/AIContext'
-import type { StreamingAIService, AISource } from '@/shared/ai/AIService'
+import type { AISource } from '@/shared/ai/AIService'
 import { useEducationalStore } from '@/stores/educationalStore'
 import { useSimulationStore } from '@/stores/simulationStore'
 import type { SimulationContext } from '@/types/ai'
@@ -23,7 +23,7 @@ export function LabNotebookPanel({ context }: { context: SimulationContext }) {
   const [streamingText, setStreaming] = useState('')
   const [isGenerating, setGenerating] = useState(false)
 
-  const isStreaming = typeof (ai as StreamingAIService).answerWhyStreaming === 'function'
+  const supportsStreaming = typeof ai.answerWhyStreaming === 'function'
 
   const sessionStats = {
     duration:  elapsedTime,
@@ -53,21 +53,31 @@ export function LabNotebookPanel({ context }: { context: SimulationContext }) {
 
     const prompt = buildPrompt()
 
-    if (isStreaming) {
-      ;(ai as StreamingAIService).answerWhyStreaming(
-        prompt,
-        context,
-        context.mode,
-        (chunk) => setStreaming((s) => s + chunk),
-        (explanation, source) => {
-          setEntry({ timestamp: Date.now(), summary: explanation.body, source })
+    if (supportsStreaming && ai.answerWhyStreaming) {
+      const run = async () => {
+        let accumulated = ''
+        let source: AISource = 'gemini'
+        try {
+          for await (const chunk of ai.answerWhyStreaming!(prompt, context, context.mode)) {
+            if (chunk.delta) {
+              accumulated += chunk.delta
+              setStreaming((s) => s + chunk.delta)
+            }
+            if (chunk.done) {
+              if (chunk.source === 'stub') source = 'offline'
+              else if (chunk.source === 'gemini-cached') source = 'gemini-cached'
+              else source = 'gemini'
+            }
+          }
+          setEntry({ timestamp: Date.now(), summary: accumulated, source })
+        } catch {
+          setEntry({ timestamp: Date.now(), summary: 'Could not generate summary.', source: 'offline' })
+        } finally {
           setStreaming('')
           setGenerating(false)
-        },
-        () => {
-          setGenerating(false)
-        },
-      )
+        }
+      }
+      run()
     } else {
       ai.answerWhy(prompt, context, context.mode)
         .then((explanation) => {
@@ -79,7 +89,7 @@ export function LabNotebookPanel({ context }: { context: SimulationContext }) {
         .finally(() => setGenerating(false))
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ai, context, isGenerating, isStreaming, elapsedTime, conversationHistory.length])
+  }, [ai, context, isGenerating, supportsStreaming, elapsedTime, conversationHistory.length])
 
   return (
     <div className="space-y-3">

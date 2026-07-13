@@ -1,6 +1,6 @@
-import { useRef, useCallback } from 'react'
+import { useRef, useCallback, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { Play, Square } from 'lucide-react'
+import { Play, Square, ChevronLeft, ChevronRight, Bookmark } from 'lucide-react'
 import { useTimelineStore } from '@/stores/timelineStore'
 import { useSimulationStore } from '@/stores/simulationStore'
 
@@ -37,11 +37,20 @@ function Sparkline({ values, color, width, height }: {
 }
 
 export function TimelineScrubber() {
-  const { snapshots, scrubIndex, setScrubIndex } = useTimelineStore()
-  const status = useSimulationStore((s) => s.status)
+  const { snapshots, scrubIndex, setScrubIndex, bookmarks, toggleBookmark } = useTimelineStore()
+  const { status, setStatus } = useSimulationStore()
   const trackRef = useRef<HTMLDivElement>(null)
+  const wasPlayingRef = useRef(false)
 
   const isEmpty = snapshots.length < 2
+
+  // Auto-pause on scrub start
+  useEffect(() => {
+    if (scrubIndex !== null && status === 'playing') {
+      wasPlayingRef.current = true
+      setStatus('paused')
+    }
+  }, [scrubIndex !== null])  // eslint-disable-line react-hooks/exhaustive-deps
 
   const scrubTo = useCallback((clientX: number) => {
     if (!trackRef.current || isEmpty) return
@@ -52,6 +61,10 @@ export function TimelineScrubber() {
   }, [snapshots.length, isEmpty, setScrubIndex])
 
   const handleMouseDown = (e: React.MouseEvent) => {
+    if (status === 'playing') {
+      wasPlayingRef.current = true
+      setStatus('paused')
+    }
     scrubTo(e.clientX)
 
     const onMove = (me: MouseEvent) => scrubTo(me.clientX)
@@ -63,7 +76,38 @@ export function TimelineScrubber() {
     document.addEventListener('mouseup', onUp)
   }
 
-  const exitScrub = () => setScrubIndex(null)
+  const exitScrub = () => {
+    setScrubIndex(null)
+    if (wasPlayingRef.current) {
+      wasPlayingRef.current = false
+      setStatus('playing')
+    }
+  }
+
+  const stepBack = () => {
+    const currentIdx = scrubIndex ?? snapshots.length - 1
+    const next = Math.max(0, currentIdx - 1)
+    setScrubIndex(next)
+    if (status === 'playing') {
+      wasPlayingRef.current = true
+      setStatus('paused')
+    }
+  }
+
+  const stepForward = () => {
+    if (scrubIndex === null) return
+    const next = scrubIndex + 1
+    if (next >= snapshots.length) {
+      exitScrub()
+    } else {
+      setScrubIndex(next)
+    }
+  }
+
+  const addBookmark = () => {
+    const idx = scrubIndex ?? (snapshots.length > 0 ? snapshots.length - 1 : null)
+    if (idx !== null) toggleBookmark(idx)
+  }
 
   // Get key labels from first snapshot
   const keys = snapshots[0] ? Object.keys(snapshots[0].values) : []
@@ -74,6 +118,9 @@ export function TimelineScrubber() {
     ? scrubIndex / Math.max(1, snapshots.length - 1)
     : 1
 
+  const currentIdx = scrubIndex ?? (snapshots.length > 0 ? snapshots.length - 1 : -1)
+  const isCurrentBookmarked = currentIdx >= 0 && bookmarks.includes(currentIdx)
+
   return (
     <div className="space-y-3">
       {/* Timeline header */}
@@ -83,15 +130,33 @@ export function TimelineScrubber() {
             ? 'Run the simulation to record data'
             : `${snapshots.length} snapshots · ${(snapshots[snapshots.length - 1]?.t ?? 0).toFixed(1)} s`}
         </span>
-        {scrubIndex !== null && (
-          <button
-            onClick={exitScrub}
-            className="flex items-center gap-1 text-2xs text-accent-cyan hover:text-text-primary transition-colors"
-          >
-            <Play size={9} />
-            Live
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          {!isEmpty && (
+            <button
+              onClick={addBookmark}
+              title={isCurrentBookmarked ? 'Remove bookmark' : 'Bookmark this moment'}
+              className={`flex items-center gap-1 text-2xs transition-colors ${
+                isCurrentBookmarked
+                  ? 'text-accent-amber'
+                  : 'text-text-muted hover:text-accent-amber'
+              }`}
+            >
+              <Bookmark size={10} className={isCurrentBookmarked ? 'fill-accent-amber' : ''} />
+              {bookmarks.length > 0 && (
+                <span className="tabular-nums">{bookmarks.length}</span>
+              )}
+            </button>
+          )}
+          {scrubIndex !== null && (
+            <button
+              onClick={exitScrub}
+              className="flex items-center gap-1 text-2xs text-accent-cyan hover:text-text-primary transition-colors"
+            >
+              <Play size={9} />
+              Live
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Sparklines */}
@@ -106,6 +171,18 @@ export function TimelineScrubber() {
                 color={colors[i % colors.length]}
                 width={trackRef.current?.clientWidth ?? 260}
                 height={56}
+              />
+            )
+          })}
+
+          {/* Bookmark markers on sparkline */}
+          {bookmarks.map((bIdx) => {
+            const ratio = bIdx / Math.max(1, snapshots.length - 1)
+            return (
+              <div
+                key={bIdx}
+                className="absolute top-0 bottom-0 w-px bg-accent-amber/70 pointer-events-none"
+                style={{ left: `${ratio * 100}%` }}
               />
             )
           })}
@@ -133,16 +210,41 @@ export function TimelineScrubber() {
         </div>
       )}
 
+      {/* Frame-step buttons */}
+      {!isEmpty && (
+        <div className="flex items-center justify-center gap-1">
+          <button
+            onClick={stepBack}
+            disabled={isEmpty}
+            className="flex items-center justify-center w-6 h-6 rounded-md bg-surface-3/40 border border-surface-4/50 text-text-muted hover:text-text-primary hover:bg-surface-3/70 transition-all disabled:opacity-30"
+            title="Step back one frame"
+          >
+            <ChevronLeft size={13} />
+          </button>
+          {scrubIndex !== null && (
+            <span className="text-2xs font-mono text-accent-amber tabular-nums px-1 min-w-[3rem] text-center">
+              {scrubIndex + 1}/{snapshots.length}
+            </span>
+          )}
+          <button
+            onClick={stepForward}
+            disabled={isEmpty || scrubIndex === null}
+            className="flex items-center justify-center w-6 h-6 rounded-md bg-surface-3/40 border border-surface-4/50 text-text-muted hover:text-text-primary hover:bg-surface-3/70 transition-all disabled:opacity-30"
+            title="Step forward one frame"
+          >
+            <ChevronRight size={13} />
+          </button>
+        </div>
+      )}
+
       {/* Scrub track */}
       {!isEmpty && (
-        <div
-          ref={!isEmpty && keys.length === 0 ? trackRef : undefined}
-          className="flex items-center gap-2"
-        >
+        <div className="flex items-center gap-2">
           <span className="text-2xs text-text-muted font-mono tabular-nums w-10 text-right shrink-0">
             {snapshots[0]?.t.toFixed(1)}s
           </span>
           <div
+            ref={trackRef}
             className="relative flex-1 h-1.5 rounded-full bg-surface-3/50 cursor-col-resize"
             onMouseDown={handleMouseDown}
           >
@@ -150,6 +252,17 @@ export function TimelineScrubber() {
               className="absolute inset-y-0 left-0 rounded-full bg-accent-cyan/40 transition-none"
               style={{ width: `${thumbRatio * 100}%` }}
             />
+            {/* Bookmark markers on track */}
+            {bookmarks.map((bIdx) => {
+              const ratio = bIdx / Math.max(1, snapshots.length - 1)
+              return (
+                <div
+                  key={bIdx}
+                  className="absolute top-1/2 -translate-y-1/2 w-1.5 h-3 rounded-sm bg-accent-amber/80 pointer-events-none"
+                  style={{ left: `${ratio * 100}%`, transform: 'translate(-50%, -50%)' }}
+                />
+              )
+            })}
             <motion.div
               className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-accent-cyan border-2 border-surface-0 shadow-md"
               style={{ left: `${thumbRatio * 100}%`, x: '-50%' }}

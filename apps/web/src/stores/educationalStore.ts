@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { Misconception, ExperimentChallenge, ChallengePhase, Explanation } from '@/types/ai'
+import type { AISource } from '@/shared/ai/AIService'
 
 export interface ConversationEntry {
   id: string
@@ -8,7 +9,7 @@ export interface ConversationEntry {
   isLoading: boolean
   timestamp: number
   streamingBody?: string   // accumulated text during SSE stream; cleared on completion
-  source?: 'claude' | 'stub' | 'offline'  // which backend answered
+  source?: AISource        // which backend answered
 }
 
 interface EducationalStore {
@@ -43,6 +44,9 @@ interface EducationalStore {
   setUserPrediction: (p: string) => void
   setUserPredictionIndex: (i: number | null) => void
   markChallengeComplete: (id: string) => void
+
+  // Classroom: wipe all learner progress (challenges, notebook, actions)
+  resetProgress: () => void
 }
 
 export const useEducationalStore = create<EducationalStore>((set) => ({
@@ -90,4 +94,16 @@ export const useEducationalStore = create<EducationalStore>((set) => ({
         ? s.completedChallengeIds
         : [...s.completedChallengeIds, id],
     })),
+
+  resetProgress: () =>
+    set({
+      completedChallengeIds: [],
+      conversationHistory: [],
+      recentActions: [],
+      activeChallenge: null,
+      challengePhase: 'intro',
+      userPrediction: '',
+      userPredictionIndex: null,
+      activeMisconception: null,
+    }),
 }))

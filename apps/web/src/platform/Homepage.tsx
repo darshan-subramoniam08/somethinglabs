@@ -1,9 +1,14 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Atom, ChevronRight, Beaker, FlaskConical, Zap, type LucideIcon } from 'lucide-react'
+import { Atom, ChevronRight, Beaker, FlaskConical, Zap, GraduationCap, RotateCcw, type LucideIcon } from 'lucide-react'
 import { pluginRegistry } from '@/core/simulation/PluginRegistry'
 import type { SimulationMetadata } from '@/core/simulation/SimulationPlugin'
+import { useClassroomStore } from '@/stores/classroomStore'
+import { useEducationalStore } from '@/stores/educationalStore'
+import { useExperimentStore } from '@/stores/experimentStore'
+import { useTimelineStore } from '@/stores/timelineStore'
+import { OnboardingTour } from './OnboardingTour'
 import { cn } from '@/lib/cn'
 
 type Discipline = SimulationMetadata['discipline'] | 'all'
@@ -127,6 +132,20 @@ export function Homepage() {
   const [filter, setFilter] = useState<Discipline>('all')
   const [navigating, setNavigating] = useState<string | null>(null)
 
+  const teacherMode       = useClassroomStore((s) => s.teacherMode)
+  const toggleTeacherMode = useClassroomStore((s) => s.toggleTeacherMode)
+
+  const resetAllProgress = () => {
+    useEducationalStore.getState().resetProgress()
+  }
+
+  // "New Session" — clears cross-cutting classroom state without a page reload.
+  const newSession = () => {
+    useEducationalStore.getState().resetProgress()
+    useExperimentStore.getState().clearAll()
+    useTimelineStore.getState().clear()
+  }
+
   const allPlugins = pluginRegistry.getAll()
   const filtered   = filter === 'all'
     ? allPlugins
@@ -150,6 +169,42 @@ export function Homepage() {
           transition={{ duration: 0.22 }}
           className="min-h-screen bg-surface-0 text-text-primary"
         >
+          {/* Teacher Mode controls (top-right) */}
+          <div className="absolute top-4 right-4 z-20 flex items-center gap-2">
+            {teacherMode && (
+              <>
+                <button
+                  onClick={resetAllProgress}
+                  className="inline-flex items-center gap-1.5 text-2xs font-semibold px-2.5 py-1.5 rounded-lg border border-surface-4 bg-surface-2 text-text-secondary hover:text-text-primary hover:border-surface-5/50 transition-all"
+                  title="Clear completed challenges, notebook, and bookmarks"
+                >
+                  <RotateCcw size={11} />
+                  Reset All Progress
+                </button>
+                <button
+                  onClick={newSession}
+                  className="inline-flex items-center gap-1.5 text-2xs font-semibold px-2.5 py-1.5 rounded-lg border border-accent-amber/30 bg-accent-amber/10 text-accent-amber hover:bg-accent-amber/20 transition-all"
+                  title="Start a fresh session between class periods"
+                >
+                  New Session
+                </button>
+              </>
+            )}
+            <button
+              onClick={toggleTeacherMode}
+              className={cn(
+                'inline-flex items-center gap-1.5 text-2xs font-semibold px-2.5 py-1.5 rounded-lg border transition-all',
+                teacherMode
+                  ? 'bg-accent-green/10 border-accent-green/30 text-accent-green'
+                  : 'bg-surface-2 border-surface-4 text-text-secondary hover:text-text-primary hover:border-surface-5/50',
+              )}
+              title="Toggle Teacher Mode"
+            >
+              <GraduationCap size={12} />
+              Teacher Mode {teacherMode ? 'On' : 'Off'}
+            </button>
+          </div>
+
           {/* Hero */}
           <section className="relative py-20 px-6 text-center overflow-hidden border-b border-surface-4">
             <HeroParticles />
@@ -226,6 +281,9 @@ export function Homepage() {
           <footer className="border-t border-surface-4 py-6 text-center">
             <p className="text-2xs text-text-muted">Built with scientific precision · Continuum Platform</p>
           </footer>
+
+          {/* First-visit onboarding */}
+          <OnboardingTour />
         </motion.div>
       )}
     </AnimatePresence>

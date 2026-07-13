@@ -1,0 +1,5 @@
+export { EnzymeKineticsPlugin } from './plugin'
+export { EnzymeEngine } from './engine/EnzymeEngine'
+export { useEnzymeStore } from './store/enzymeStore'
+export type { EnzymeState, EnzymeParams, InhibitorType } from './engine/EnzymeTypes'
+export { DEFAULT_PARAMS } from './engine/EnzymeTypes'

@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import json
 import os
-from typing import AsyncIterator
+import time as _time
+from collections import defaultdict
 
 from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
@@ -10,126 +11,164 @@ from pydantic import BaseModel
 
 router = APIRouter()
 
-
-# ── Request / Response models ──────────────────────────────────────────────────
-
-class ExplainRequest(BaseModel):
-    phenomenon: str
-    simulation_id: str
-    level: str
-    context: dict
+# ---------- Rate limiting ----------
+_rate_limits: dict[str, list[float]] = defaultdict(list)
+_RATE_LIMIT = 30
+_RATE_WINDOW = 60
 
 
-class ExplainResponse(BaseModel):
-    headline: str
-    body: str
-    level: str
-    related_concepts: list[str] = []
+def _check_rate_limit(key: str = "global") -> bool:
+    now = _time.time()
+    _rate_limits[key] = [t for t in _rate_limits[key] if now - t < _RATE_WINDOW]
+    if len(_rate_limits[key]) >= _RATE_LIMIT:
+        return False
+    _rate_limits[key].append(now)
+    return True
 
 
+# ---------- Simple response cache (avoid re-billing identical Q+state pairs) ----------
+_cache: dict[str, tuple[str, float]] = {}
+_CACHE_TTL = 300  # 5 minutes
+
+
+def _cache_key(question: str, sim_id: str, level: str, params: dict) -> str:
+    return f"{sim_id}|{level}|{question.strip().lower()}|{sorted(params.items())}"
+
+
+# ---------- Schemas ----------
 class ChatRequest(BaseModel):
     question: str
-    simulation_id: str
-    level: str        # beginner | ap | engineering | research
-    context: dict
+    simulationId: str = ""
+    level: str = "beginner"
+    context: dict = {}
 
 
 class ChatResponse(BaseModel):
     headline: str
     body: str
     equations: list[str] = []
-    deep_dive: str | None = None
-    level: str
-    source: str       # "claude" | "stub"
+    level: str = "beginner"
+    source: str = "gemini"
+    relatedConcepts: list[str] = []
 
 
-# ── Legacy explain endpoint ────────────────────────────────────────────────────
-
-@router.post("/explain", response_model=ExplainResponse)
-async def explain(req: ExplainRequest) -> ExplainResponse:
-    return ExplainResponse(
-        headline=f"What is {req.phenomenon}?",
-        body="[AI endpoint stub] Set ANTHROPIC_API_KEY to enable dynamic explanations.",
-        level=req.level,
-        related_concepts=[],
-    )
-
-
-# ── Chat endpoint with SSE streaming ──────────────────────────────────────────
-
-_LEVEL_HINTS: dict[str, str] = {
-    "beginner":    "Use simple language and everyday analogies. Avoid complex equations. 2-3 sentences.",
-    "ap":          "Include key equations and intermediate physics. 3-4 sentences.",
-    "engineering": "Provide full mathematical treatment with numerical context. 4-5 sentences.",
-    "research":    "Graduate-level formulations and theoretical depth. 4-5 sentences.",
-}
-
-
+# ---------- System prompt ----------
 def _build_system(simulation_id: str, level: str, context: dict) -> str:
-    hint = _LEVEL_HINTS.get(level, _LEVEL_HINTS["beginner"])
-    ctx_summary = json.dumps(
-        {k: v for k, v in context.items() if k in ("params", "isRunning", "mode")},
-        default=str,
-    )
+    params = context.get("params", {})
+    snapshot = context.get("snapshot") or {}
+    is_running = context.get("isRunning", False)
+
+    param_lines = [
+        f"  {k}: {v:.4g}" if isinstance(v, (int, float)) else f"  {k}: {v}"
+        for k, v in params.items()
+    ]
+    param_block = "\n".join(param_lines) if param_lines else "  (none available)"
+
+    snap_lines = [f"  {k}: {v:.4g}" for k, v in snapshot.items() if isinstance(v, (int, float))]
+    snap_block = "\n".join(snap_lines) if snap_lines else "  (simulation not running)"
+
+    level_instructions = {
+        "beginner": "Use simple everyday language and analogies a curious 14-year-old would understand. No equations unless asked. Reference what the student can SEE on screen. 2-3 sentences max.",
+        "ap": "Include relevant equations with defined variables. Reference visible graphs and data. Connect to AP-level curriculum. Precise scientific terminology. 3-4 sentences.",
+        "engineering": "Discuss numerical methods, computational assumptions, and modeling tradeoffs. Graduate-level terminology is fine. 4-5 sentences.",
+    }
+
     return (
-        f'You are an AI tutor for SomethingLabs, an interactive scientific simulation platform.\n'
-        f'Current simulation: "{simulation_id}" | Level: "{level}"\n'
-        f'State: {ctx_summary}\n\n'
-        f'Instructions: {hint} Do not use markdown. Write flowing prose only.'
+        "You are the AI tutor embedded in a live interactive scientific simulation platform used in real classrooms. "
+        "You are NOT a generic chatbot — you are deeply aware of the exact simulation state below and must reference it directly.\n\n"
+        f"SIMULATION: {simulation_id}\n"
+        f"STATUS: {'Running' if is_running else 'Stopped'}\n"
+        f"STUDENT LEVEL: {level}\n\n"
+        f"CURRENT PARAMETERS:\n{param_block}\n\n"
+        f"CURRENT STATE:\n{snap_block}\n\n"
+        "INSTRUCTIONS:\n"
+        f"- {level_instructions.get(level, level_instructions['beginner'])}\n"
+        "- Reference the ACTUAL numeric values shown above — never speak generically when specific values are available.\n"
+        "- If the student seems confused, suggest one specific experiment they could try right now.\n"
+        "- Write flowing prose only. No markdown, no headers, no bullet points, no bold asterisks.\n"
+        "- Never exceed 5 sentences unless the student explicitly asks for more depth.\n"
+        "- This is a real classroom tool — be accurate. If you are not sure of a numeric relationship, say so rather than guessing.\n"
     )
 
 
-async def _claude_stream(req: ChatRequest) -> AsyncIterator[str]:
-    """Yields SSE-formatted text events from Claude streaming API."""
-    try:
-        import anthropic  # only imported when key is configured
-    except ImportError:
-        yield f'data: {json.dumps({"t": "error", "v": "anthropic package not installed"})}\n\n'
-        return
-
-    client = anthropic.AsyncAnthropic()
-    system = _build_system(req.simulation_id, req.level, req.context)
-    accumulated: list[str] = []
-
-    try:
-        async with client.messages.stream(
-            model="claude-haiku-4-5-20251001",
-            max_tokens=350,
-            system=system,
-            messages=[{"role": "user", "content": req.question}],
-        ) as stream:
-            async for text in stream.text_stream:
-                accumulated.append(text)
-                yield f'data: {json.dumps({"t": "chunk", "v": text})}\n\n'
-
-        full = "".join(accumulated).strip()
-        dot = full.find(". ")
-        headline = full[: dot + 1] if dot > 0 else full[:100]
-        yield f'data: {json.dumps({"t": "done", "headline": headline, "body": full, "equations": []})}\n\n'
-
-    except Exception as exc:  # noqa: BLE001
-        yield f'data: {json.dumps({"t": "error", "v": str(exc)})}\n\n'
+def _extract_headline(body: str) -> str:
+    first = body.split(".")[0].strip()
+    return first[:80] if len(first) > 80 else first
 
 
-@router.post("/chat")
-async def chat(req: ChatRequest) -> StreamingResponse | ChatResponse:
-    api_key = os.getenv("ANTHROPIC_API_KEY", "").strip()
+# ---------- Non-streaming endpoint (fallback path) ----------
+@router.post("/chat", response_model=ChatResponse)
+async def chat(req: ChatRequest) -> ChatResponse:
+    if not _check_rate_limit():
+        return ChatResponse(headline="Rate limited", body="Too many requests — please wait a moment.", level=req.level, source="stub")
 
+    api_key = os.getenv("GEMINI_API_KEY", "")
     if not api_key:
-        return ChatResponse(
-            headline="SmartStub active",
-            body="No ANTHROPIC_API_KEY found on the server. The frontend SmartStubAIService handles explanations.",
-            equations=[],
-            level=req.level,
-            source="stub",
-        )
+        return ChatResponse(headline="Offline mode", body="No Gemini API key configured.", level=req.level, source="stub")
 
-    return StreamingResponse(
-        _claude_stream(req),
-        media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "X-Accel-Buffering": "no",
-            "X-AI-Source": "claude",
-        },
-    )
+    ckey = _cache_key(req.question, req.simulationId, req.level, req.context.get("params", {}))
+    cached = _cache.get(ckey)
+    if cached and (_time.time() - cached[1]) < _CACHE_TTL:
+        body = cached[0]
+        return ChatResponse(headline=_extract_headline(body), body=body, level=req.level, source="gemini-cached")
+
+    try:
+        from google import genai
+        from google.genai import types
+
+        client = genai.Client(api_key=api_key)
+        response = client.models.generate_content(
+            model="gemini-2.0-flash",
+            contents=req.question,
+            config=types.GenerateContentConfig(
+                system_instruction=_build_system(req.simulationId, req.level, req.context),
+                max_output_tokens=500,
+                temperature=0.7,
+            ),
+        )
+        body = (response.text or "").strip()
+        _cache[ckey] = (body, _time.time())
+        return ChatResponse(headline=_extract_headline(body), body=body, level=req.level, source="gemini")
+    except Exception as e:  # noqa: BLE001
+        return ChatResponse(headline="AI error", body=f"Gemini request failed: {str(e)}", level=req.level, source="stub")
+
+
+# ---------- Streaming endpoint (primary path) ----------
+@router.post("/chat/stream")
+async def chat_stream(req: ChatRequest):
+    if not _check_rate_limit():
+        async def _limited():
+            yield f'data: {json.dumps({"error": "rate_limited"})}\n\n'
+        return StreamingResponse(_limited(), media_type="text/event-stream")
+
+    api_key = os.getenv("GEMINI_API_KEY", "")
+    if not api_key:
+        async def _no_key():
+            yield f'data: {json.dumps({"error": "no_api_key"})}\n\n'
+        return StreamingResponse(_no_key(), media_type="text/event-stream")
+
+    async def _generate():
+        try:
+            from google import genai
+            from google.genai import types
+
+            client = genai.Client(api_key=api_key)
+            stream = client.models.generate_content_stream(
+                model="gemini-2.0-flash",
+                contents=req.question,
+                config=types.GenerateContentConfig(
+                    system_instruction=_build_system(req.simulationId, req.level, req.context),
+                    max_output_tokens=500,
+                    temperature=0.7,
+                ),
+            )
+            full_text = ""
+            for chunk in stream:
+                if chunk.text:
+                    full_text += chunk.text
+                    yield f"data: {json.dumps({'delta': chunk.text})}\n\n"
+            yield f"data: {json.dumps({'done': True, 'headline': _extract_headline(full_text), 'source': 'gemini'})}\n\n"
+        except Exception as e:  # noqa: BLE001
+            yield f"data: {json.dumps({'error': str(e)})}\n\n"
+
+    return StreamingResponse(_generate(), media_type="text/event-stream")

@@ -2,11 +2,22 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Send, Sparkles, ChevronDown, RefreshCw, Zap } from 'lucide-react'
 import { useAI } from '@/shared/ai/AIContext'
-import type { StreamingAIService, AISource } from '@/shared/ai/AIService'
+import type { AISource } from '@/shared/ai/AIService'
 import { useEducationalStore } from '@/stores/educationalStore'
 import type { ConversationEntry } from '@/stores/educationalStore'
+import { useHighlightStore } from '@/stores/highlightStore'
 import type { SimulationContext } from '@/types/ai'
 import { cn } from '@/lib/cn'
+
+// Parses [highlight:id1,id2] tags from text and returns { cleaned, ids }
+function parseHighlightTags(text: string): { cleaned: string; ids: string[] } {
+  const ids: string[] = []
+  const cleaned = text.replace(/\[highlight:([^\]]+)\]/g, (_, inner: string) => {
+    ids.push(...inner.split(',').map((s) => s.trim()).filter(Boolean))
+    return ''
+  }).trim()
+  return { cleaned, ids }
+}
 
 const MODE_LABELS = {
   beginner:    { label: 'Beginner',    color: 'text-accent-green',  border: 'border-accent-green/30',  bg: 'bg-accent-green/8' },
@@ -15,9 +26,10 @@ const MODE_LABELS = {
 }
 
 const SOURCE_LABELS: Record<AISource, { label: string; dot: string }> = {
-  claude:  { label: 'Claude',      dot: 'bg-accent-cyan' },
-  stub:    { label: 'SmartStub',   dot: 'bg-accent-amber' },
-  offline: { label: 'Offline',     dot: 'bg-text-muted' },
+  'gemini':        { label: 'Gemini',            dot: 'bg-accent-cyan' },
+  'gemini-cached': { label: 'Gemini (cached)',   dot: 'bg-accent-cyan' },
+  'stub':          { label: 'SmartStub',         dot: 'bg-accent-amber' },
+  'offline':       { label: 'SmartStub — Offline', dot: 'bg-text-muted' },
 }
 
 interface AIAssistantPanelProps {
@@ -53,6 +65,22 @@ function SourceBadge({ source }: { source: AISource }) {
 function ConversationCard({ entry }: { entry: ConversationEntry }) {
   const [expanded, setExpanded] = useState(false)
   const modeStyle = MODE_LABELS[entry.response?.level as keyof typeof MODE_LABELS] ?? MODE_LABELS.beginner
+  const { setHighlights, clearHighlights } = useHighlightStore()
+
+  // Parse and dispatch highlight tags when a response finishes loading
+  const responseBody = entry.response?.body ?? ''
+  useEffect(() => {
+    if (entry.isLoading || !responseBody) return
+    const { ids } = parseHighlightTags(responseBody)
+    if (ids.length > 0) {
+      setHighlights(ids)
+      const timer = setTimeout(clearHighlights, 6000)  // auto-clear after 6s
+      return () => clearTimeout(timer)
+    }
+  }, [entry.isLoading, responseBody, setHighlights, clearHighlights])
+
+  // Display body with highlight tags stripped
+  const displayBody = responseBody ? parseHighlightTags(responseBody).cleaned : ''
 
   return (
     <motion.div
@@ -90,7 +118,7 @@ function ConversationCard({ entry }: { entry: ConversationEntry }) {
               {entry.response.headline}
             </p>
             <p className="text-xs text-text-secondary leading-relaxed">
-              {entry.response.body}
+              {displayBody || entry.response.body}
             </p>
 
             {/* Equations */}
@@ -211,13 +239,14 @@ export function AIAssistantPanel({ context, chips }: AIAssistantPanelProps) {
   const { conversationHistory, addConversation, updateConversation, appendStreamingBody, clearConversation } =
     useEducationalStore()
 
-  const [inputValue, setInputValue] = useState('')
-  const [isAsking, setIsAsking]     = useState(false)
+  const [inputValue, setInputValue]     = useState('')
+  const [isAsking, setIsAsking]         = useState(false)
+  const [showOfflineNote, setShowOfflineNote] = useState(false)
   const scrollRef  = useRef<HTMLDivElement>(null)
-  const cancelRef  = useRef<(() => void) | null>(null)
+  const abortedRef = useRef(false)
 
   // Check if the service supports streaming
-  const isStreaming = typeof (ai as StreamingAIService).answerWhyStreaming === 'function'
+  const supportsStreaming = typeof ai.answerWhyStreaming === 'function'
 
   // Auto-scroll to newest entry
   useEffect(() => {
@@ -226,8 +255,8 @@ export function AIAssistantPanel({ context, chips }: AIAssistantPanelProps) {
     }
   }, [conversationHistory.length])
 
-  // Cleanup streaming on unmount
-  useEffect(() => () => { cancelRef.current?.() }, [])
+  // Stop consuming any in-flight stream on unmount
+  useEffect(() => () => { abortedRef.current = true }, [])
 
   const ask = useCallback(
     (question: string) => {
@@ -238,26 +267,47 @@ export function AIAssistantPanel({ context, chips }: AIAssistantPanelProps) {
       const id = `conv-${Date.now()}`
       addConversation({ id, question, response: null, isLoading: true, timestamp: Date.now(), streamingBody: '' })
 
-      if (isStreaming) {
-        cancelRef.current = (ai as StreamingAIService).answerWhyStreaming(
-          question,
-          context,
-          context.mode,
-          (chunk) => appendStreamingBody(id, chunk),
-          (explanation, source) => {
-            updateConversation(id, { response: explanation, isLoading: false, streamingBody: undefined, source })
-            setIsAsking(false)
-          },
-          (error) => {
+      if (supportsStreaming && ai.answerWhyStreaming) {
+        abortedRef.current = false
+        const run = async () => {
+          let accumulated = ''
+          let headline    = ''
+          let source: AISource = 'gemini'
+          let fellBack    = false
+          try {
+            for await (const chunk of ai.answerWhyStreaming!(question, context, context.mode)) {
+              if (abortedRef.current) return
+              if (chunk.delta) {
+                accumulated += chunk.delta
+                appendStreamingBody(id, chunk.delta)
+              }
+              if (chunk.fellBack) fellBack = true
+              if (chunk.done) {
+                headline = chunk.headline || accumulated.split('. ')[0] || 'Response'
+                if (fellBack || chunk.source === 'stub') source = 'offline'
+                else if (chunk.source === 'gemini-cached') source = 'gemini-cached'
+                else source = 'gemini'
+              }
+            }
+            if (fellBack) setShowOfflineNote(true)
             updateConversation(id, {
-              response: { headline: 'Error', body: error.message, level: context.mode },
+              response: { headline: headline || 'Response', body: accumulated, level: context.mode },
+              isLoading: false,
+              streamingBody: undefined,
+              source,
+            })
+          } catch (err) {
+            updateConversation(id, {
+              response: { headline: 'Error', body: (err as Error).message, level: context.mode },
               isLoading: false,
               streamingBody: undefined,
               source: 'offline',
             })
+          } finally {
             setIsAsking(false)
-          },
-        )
+          }
+        }
+        run()
       } else {
         ai.answerWhy(question, context, context.mode)
           .then((response) => {
@@ -273,7 +323,7 @@ export function AIAssistantPanel({ context, chips }: AIAssistantPanelProps) {
           .finally(() => setIsAsking(false))
       }
     },
-    [ai, context, isAsking, isStreaming, addConversation, updateConversation, appendStreamingBody],
+    [ai, context, isAsking, supportsStreaming, addConversation, updateConversation, appendStreamingBody],
   )
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -298,10 +348,10 @@ export function AIAssistantPanel({ context, chips }: AIAssistantPanelProps) {
         </div>
         <div className="flex items-center gap-2">
           {/* Live source indicator */}
-          {isStreaming && (
+          {supportsStreaming && (
             <span className="inline-flex items-center gap-1 text-2xs text-text-muted">
               <span className="w-1.5 h-1.5 rounded-full bg-accent-cyan animate-pulse-slow" />
-              Claude
+              Gemini
             </span>
           )}
           {conversationHistory.length > 0 && (
@@ -321,6 +371,22 @@ export function AIAssistantPanel({ context, chips }: AIAssistantPanelProps) {
       <AnimatePresence>
         <MisconceptionAlert />
       </AnimatePresence>
+
+      {/* Offline fallback note */}
+      {showOfflineNote && (
+        <div className="flex items-start justify-between gap-2 rounded-lg border border-accent-amber/30 bg-accent-amber/8 px-2.5 py-1.5">
+          <p className="text-2xs text-accent-amber leading-snug">
+            Connected in offline mode — responses are pattern-based, not live AI.
+          </p>
+          <button
+            onClick={() => setShowOfflineNote(false)}
+            className="text-2xs text-text-muted hover:text-text-secondary leading-none"
+            title="Dismiss"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       {/* Context chips / suggested questions */}
       <div className="flex flex-wrap gap-1.5">

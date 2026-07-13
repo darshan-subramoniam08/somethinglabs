@@ -18,12 +18,12 @@ export function DiffusionAIPanel() {
     simulationId: 'diffusion-osmosis',
     snapshot:     null,  // diffusion uses a custom snapshot shape; AI uses params below
     params: {
-      mass:                params.particleCount,
-      radius:              params.soluteRadius,
-      appliedForce:        params.temperature,
-      forceRadius:         params.solutePermeability,
-      frictionCoefficient: params.solventPermeability,
-      geometry:            `${physicsState?.concentrationLeft ?? 0} left / ${physicsState?.concentrationRight ?? 0} right`,
+      particleCount:       params.particleCount,
+      temperature:         params.temperature,
+      solutePermeability:  params.solutePermeability,
+      solventPermeability: params.solventPermeability,
+      concentrationLeft:   physicsState?.concentrationLeft ?? 0,
+      concentrationRight:  physicsState?.concentrationRight ?? 0,
     },
     recentActions,
     mode,

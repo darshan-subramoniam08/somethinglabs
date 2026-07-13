@@ -1,10 +1,10 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import type { AIService } from './AIService'
-import { ClaudeAIService } from './ClaudeAIService'
+import { GeminiAIService } from './GeminiAIService'
 
-// ClaudeAIService auto-falls back to SmartStubAIService on network errors
-// and to SmartStubAIService when the backend has no ANTHROPIC_API_KEY.
-const defaultService = new ClaudeAIService()
+// GeminiAIService streams from the backend Gemini engine and auto-falls back to
+// SmartStubAIService on network errors or when the backend has no GEMINI_API_KEY.
+const defaultService = new GeminiAIService()
 
 const AIContext = createContext<AIService>(defaultService)
 

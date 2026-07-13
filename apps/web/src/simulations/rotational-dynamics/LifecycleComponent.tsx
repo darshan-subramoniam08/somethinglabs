@@ -38,7 +38,7 @@ export function RotationalLifecycle({ engine }: { engine: AnyEngine }) {
       const context: SimulationContext = {
         simulationId: 'rotational-dynamics',
         snapshot:     null,
-        params:       useRotationalStore.getState().params as SimulationContext['params'],
+        params:       useRotationalStore.getState().params as unknown as SimulationContext['params'],
         recentActions,
         mode:         useUIStore.getState().mode,
         isRunning:    true,

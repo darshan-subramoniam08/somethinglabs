@@ -6,7 +6,16 @@ import type {
   ExperimentSuggestion,
 } from '@/types/ai'
 
-export type AISource = 'claude' | 'stub' | 'offline'
+export type AISource = 'gemini' | 'gemini-cached' | 'stub' | 'offline'
+
+// A single chunk yielded by the streaming generator.
+export interface AIStreamChunk {
+  delta?: string
+  done?: boolean
+  headline?: string
+  source?: string
+  fellBack?: boolean
+}
 
 // The contract every AI backend must satisfy.
 export interface AIService {
@@ -31,17 +40,11 @@ export interface AIService {
     context: SimulationContext,
     level: ExpertiseLevel
   ): Promise<ExperimentSuggestion>
-}
 
-// Extended interface for services that support SSE streaming.
-// The panel checks for the presence of this method and uses it when available.
-export interface StreamingAIService extends AIService {
-  answerWhyStreaming(
+  // Optional token-by-token streaming. Panels use this when present.
+  answerWhyStreaming?(
     question: string,
     context: SimulationContext,
-    level: ExpertiseLevel,
-    onChunk: (text: string) => void,
-    onComplete: (explanation: Explanation, source: AISource) => void,
-    onError: (error: Error) => void,
-  ): () => void  // returns cancel function
+    level: ExpertiseLevel
+  ): AsyncGenerator<AIStreamChunk>
 }

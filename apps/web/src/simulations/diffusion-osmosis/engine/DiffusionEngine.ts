@@ -15,11 +15,17 @@ const PHYSICS_DT = 1 / 120
 const FLUX_WINDOW = 120   // frames for rolling flux average
 const CELL_GRID   = 20   // NxN grid for concentration heatmap
 
+// Physical radii in meters for Stokes-Einstein — world-unit particle radii are too large
+const SOLUTE_PHYS_RADIUS  = 2.2e-10   // m — typical solute molecule
+const SOLVENT_PHYS_RADIUS = 1.4e-10   // m — water molecule
+
 // Wiener-process amplitude: sqrt(2D·dt).
-// D = kT / (6πηr) — Stokes-Einstein
-function diffusionAmplitude(temp: number, viscosity: number, radius: number): number {
-  const D = BOLTZMANN * temp / (6 * Math.PI * viscosity * radius)
-  return Math.sqrt(2 * D * PHYSICS_DT) * 1e5   // scale to world units
+// D = kT / (6πηr) — Stokes-Einstein; physRadius must be in metres.
+// 1e3 bridges from physical m²/s to world units (1 unit ≈ 1e-7 m):
+// D_world = D_phys / (1e-7)² = D_phys * 1e14  →  sqrt(2*D*dt)*1e3 gives reasonable visual motion.
+function diffusionAmplitude(temp: number, viscosity: number, physRadius: number): number {
+  const D = BOLTZMANN * temp / (6 * Math.PI * viscosity * physRadius)
+  return Math.sqrt(2 * D * PHYSICS_DT) * 1e3
 }
 
 function gaussianRandom(): number {
@@ -33,6 +39,18 @@ function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v
 }
 
+const HISTORY_SAMPLE_EVERY = 30  // record a row every N frames (~2Hz at 60fps)
+const HISTORY_MAX          = 2000
+
+interface HistoryRow {
+  time:               number
+  concentrationLeft:  number
+  concentrationRight: number
+  netFlux:            number
+  osmoticPressure:    number
+  temperature:        number
+}
+
 export class DiffusionEngine {
   private params: DiffusionParams
   state: DiffusionState
@@ -41,6 +59,9 @@ export class DiffusionEngine {
   crossingsThisSecond = 0
   private crossingFrames: number[] = []
   private frameCount = 0
+
+  // Time-series history for CSV export
+  history: HistoryRow[] = []
 
   // Heatmap density grid (NxN cells)
   densityGrid: Float32Array = new Float32Array(CELL_GRID * CELL_GRID)
@@ -60,8 +81,8 @@ export class DiffusionEngine {
         id: id++,
         x: Math.random() * (MEMBRANE_X - 2) + 0.5,
         y: Math.random() * (CHAMBER_HEIGHT - 2) + 1,
-        vx: (Math.random() - 0.5) * 0.8,
-        vy: (Math.random() - 0.5) * 0.8,
+        vx: (Math.random() - 0.5) * 0.05,
+        vy: (Math.random() - 0.5) * 0.05,
         type: 'solute',
         radius: params.soluteRadius,
         mass:   1.2,
@@ -74,8 +95,8 @@ export class DiffusionEngine {
         id: id++,
         x: Math.random() * (MEMBRANE_X - 2) + 0.5,
         y: Math.random() * (CHAMBER_HEIGHT - 2) + 1,
-        vx: (Math.random() - 0.5) * 1.2,
-        vy: (Math.random() - 0.5) * 1.2,
+        vx: (Math.random() - 0.5) * 0.06,
+        vy: (Math.random() - 0.5) * 0.06,
         type: 'solvent',
         radius: params.solventRadius,
         mass:   0.8,
@@ -88,8 +109,8 @@ export class DiffusionEngine {
         id: id++,
         x: Math.random() * (MEMBRANE_X - 2) + MEMBRANE_X + 0.5,
         y: Math.random() * (CHAMBER_HEIGHT - 2) + 1,
-        vx: (Math.random() - 0.5) * 1.2,
-        vy: (Math.random() - 0.5) * 1.2,
+        vx: (Math.random() - 0.5) * 0.06,
+        vy: (Math.random() - 0.5) * 0.06,
         type: 'solvent',
         radius: params.solventRadius,
         mass:   0.8,
@@ -120,8 +141,9 @@ export class DiffusionEngine {
 
   step(): void {
     const { params, state } = this
-    const soluteAmp  = diffusionAmplitude(params.temperature, params.viscosity, params.soluteRadius)
-    const solventAmp = diffusionAmplitude(params.temperature, params.viscosity, params.solventRadius)
+    const speed      = params.speedScale ?? 1.0
+    const soluteAmp  = diffusionAmplitude(params.temperature, params.viscosity, SOLUTE_PHYS_RADIUS)  * speed
+    const solventAmp = diffusionAmplitude(params.temperature, params.viscosity, SOLVENT_PHYS_RADIUS) * speed
 
     let crossingsThisStep = 0
 
@@ -132,16 +154,19 @@ export class DiffusionEngine {
         ? state.membrane.solutePermeability
         : state.membrane.solventPermeability
 
+      // Capture side before any position changes — used for crossing detection below
+      const prevSide = p.x < MEMBRANE_X ? 'left' : 'right'
+
       // Brownian motion: random velocity kick from thermal fluctuations
       p.vx += gaussianRandom() * amp
       p.vy += gaussianRandom() * amp
 
-      // Velocity damping (implicit Euler-like friction to prevent unbounded speeds)
-      p.vx *= 0.96
-      p.vy *= 0.96
+      // Velocity damping (light friction — keeps speeds bounded without killing Brownian motion)
+      p.vx *= 0.998
+      p.vy *= 0.998
 
-      const nx = p.x + p.vx * PHYSICS_DT * 60
-      const ny = p.y + p.vy * PHYSICS_DT * 60
+      const nx = p.x + p.vx * PHYSICS_DT * 60 * speed
+      const ny = p.y + p.vy * PHYSICS_DT * 60 * speed
 
       // Wall reflections
       if (nx <= p.radius) {
@@ -164,10 +189,8 @@ export class DiffusionEngine {
         p.y = ny
       }
 
-      // Membrane interaction
-      const prevSide = p.x < MEMBRANE_X ? 'left' : 'right'
-      const newX     = p.x
-      const newSide  = newX < MEMBRANE_X ? 'left' : 'right'
+      // Membrane interaction: compare side before move vs. after move
+      const newSide = p.x < MEMBRANE_X ? 'left' : 'right'
 
       if (prevSide !== newSide) {
         // Particle tried to cross; check permeability
@@ -197,6 +220,19 @@ export class DiffusionEngine {
 
     state.time += PHYSICS_DT
     this.frameCount++
+
+    // Record time-series row every HISTORY_SAMPLE_EVERY frames
+    if (this.frameCount % HISTORY_SAMPLE_EVERY === 0) {
+      this.history.push({
+        time:               parseFloat(state.time.toFixed(3)),
+        concentrationLeft:  state.concentrationLeft,
+        concentrationRight: state.concentrationRight,
+        netFlux:            parseFloat(state.netFlux.toFixed(3)),
+        osmoticPressure:    parseFloat(state.osmoticPressure.toFixed(4)),
+        temperature:        state.temperature,
+      })
+      if (this.history.length > HISTORY_MAX) this.history.shift()
+    }
   }
 
   private resolveCollisions(): void {
@@ -322,6 +358,7 @@ export class DiffusionEngine {
     this.crossingFrames = []
     this.frameCount     = 0
     this.densityGrid    = new Float32Array(CELL_GRID * CELL_GRID)
+    this.history        = []
   }
 
   addParticles(side: 'left' | 'right', type: 'solute' | 'solvent', count: number): void {
@@ -335,13 +372,23 @@ export class DiffusionEngine {
         id:     id++,
         x:      xBase + Math.random() * xRange,
         y:      1 + Math.random() * (CHAMBER_HEIGHT - 2),
-        vx:     (Math.random() - 0.5) * 1.0,
-        vy:     (Math.random() - 0.5) * 1.0,
+        vx:     (Math.random() - 0.5) * 0.05,
+        vy:     (Math.random() - 0.5) * 0.05,
         type,
         radius: r,
         mass:   type === 'solute' ? 1.2 : 0.8,
       })
     }
+  }
+
+  removeParticles(side: 'left' | 'right', type: 'solute' | 'solvent', count: number): void {
+    let removed = 0
+    this.state.particles = this.state.particles.filter((p) => {
+      if (removed >= count) return true
+      const onSide = side === 'left' ? p.x < MEMBRANE_X : p.x >= MEMBRANE_X
+      if (onSide && p.type === type) { removed++; return false }
+      return true
+    })
   }
 
   // Fick's Law: J = -D * (dC/dx)

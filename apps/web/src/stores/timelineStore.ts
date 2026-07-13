@@ -6,19 +6,24 @@ export interface TimelineSnapshot {
 }
 
 interface TimelineState {
-  snapshots: TimelineSnapshot[]    // ring buffer, capped at MAX_SNAPSHOTS
-  scrubIndex: number | null        // null = live view; 0..n-1 = scrubbing
+  snapshots:    TimelineSnapshot[]    // ring buffer, capped at MAX_SNAPSHOTS
+  scrubIndex:   number | null         // null = live view; 0..n-1 = scrubbing
+  scrubOverride: Record<string, number> | null  // snapshot values pushed to measurement panels
+  bookmarks:    number[]              // list of snapshot indices marked as bookmarks
 
   record(t: number, values: Record<string, number>): void
   setScrubIndex(index: number | null): void
+  toggleBookmark(index: number): void
   clear(): void
 }
 
 const MAX_SNAPSHOTS = 600  // 60s at 10Hz
 
-export const useTimelineStore = create<TimelineState>((set) => ({
-  snapshots:  [],
-  scrubIndex: null,
+export const useTimelineStore = create<TimelineState>((set, get) => ({
+  snapshots:    [],
+  scrubIndex:   null,
+  scrubOverride: null,
+  bookmarks:    [],
 
   record(t, values) {
     set((s) => {
@@ -29,10 +34,23 @@ export const useTimelineStore = create<TimelineState>((set) => ({
   },
 
   setScrubIndex(index) {
-    set({ scrubIndex: index })
+    const { snapshots } = get()
+    const override = index !== null && snapshots[index] ? snapshots[index].values : null
+    set({ scrubIndex: index, scrubOverride: override })
+  },
+
+  toggleBookmark(index) {
+    set((s) => {
+      const exists = s.bookmarks.includes(index)
+      return {
+        bookmarks: exists
+          ? s.bookmarks.filter((b) => b !== index)
+          : [...s.bookmarks, index].sort((a, b) => a - b),
+      }
+    })
   },
 
   clear() {
-    set({ snapshots: [], scrubIndex: null })
+    set({ snapshots: [], scrubIndex: null, scrubOverride: null, bookmarks: [] })
   },
 }))

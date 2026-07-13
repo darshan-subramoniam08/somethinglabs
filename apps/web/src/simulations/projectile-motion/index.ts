@@ -1,0 +1,5 @@
+export { ProjectileMotionPlugin } from './plugin'
+export { ProjectileEngine } from './engine/ProjectileEngine'
+export { useProjectileStore } from './store/projectileStore'
+export type { ProjectileState, ProjectileParams } from './engine/ProjectileTypes'
+export { DEFAULT_PARAMS } from './engine/ProjectileTypes'

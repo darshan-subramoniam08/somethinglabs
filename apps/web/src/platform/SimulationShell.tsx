@@ -3,6 +3,7 @@ import { motion } from 'framer-motion'
 import { Atom, ArrowLeft } from 'lucide-react'
 import { pluginRegistry } from '@/core/simulation/PluginRegistry'
 import { SimulationRuntime } from '@/core/simulation/SimulationRuntime'
+import { ErrorBoundary } from '@/shared/components/ErrorBoundary'
 
 export function SimulationShell() {
   const { simulationId } = useParams<{ simulationId: string }>()
@@ -51,7 +52,9 @@ export function SimulationShell() {
       transition={{ duration: 0.2 }}
       className="h-screen"
     >
-      <SimulationRuntime plugin={plugin} onBack={() => navigate('/')} />
+      <ErrorBoundary onReset={() => navigate('/')}>
+        <SimulationRuntime plugin={plugin} onBack={() => navigate('/')} />
+      </ErrorBoundary>
     </motion.div>
   )
 }

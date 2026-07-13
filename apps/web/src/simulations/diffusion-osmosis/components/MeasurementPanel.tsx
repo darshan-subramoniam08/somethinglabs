@@ -1,5 +1,6 @@
 import { ModeGate } from '@/shared/components/scientific/ModeGate'
 import { useDiffusionStore } from '../store/diffusionStore'
+import { useTimelineStore } from '@/stores/timelineStore'
 import { MEMBRANE_X } from '../engine/DiffusionTypes'
 import { cn } from '@/lib/cn'
 
@@ -67,8 +68,9 @@ function ConcentrationBar({
 }
 
 export function DiffusionMeasurementPanel() {
-  const physicsState = useDiffusionStore((s) => s.physicsState)
-  const params       = useDiffusionStore((s) => s.params)
+  const physicsState  = useDiffusionStore((s) => s.physicsState)
+  const params        = useDiffusionStore((s) => s.params)
+  const scrubOverride = useTimelineStore((s) => s.scrubOverride)
 
   if (!physicsState) {
     return (
@@ -78,8 +80,12 @@ export function DiffusionMeasurementPanel() {
     )
   }
 
-  const { concentrationLeft, concentrationRight, netFlux, osmoticPressure, equilibriumReached } =
-    physicsState
+  // Use scrub snapshot values when timeline is being scrubbed
+  const concentrationLeft  = scrubOverride?.concLeft  ?? physicsState.concentrationLeft
+  const concentrationRight = scrubOverride?.concRight ?? physicsState.concentrationRight
+  const netFlux            = scrubOverride?.flux      ?? physicsState.netFlux
+  const osmoticPressure    = scrubOverride?.osmotic   ?? physicsState.osmoticPressure
+  const { equilibriumReached } = physicsState
   const total    = concentrationLeft + concentrationRight
   const deltaC   = concentrationLeft - concentrationRight
   const ficksFlux = (() => {

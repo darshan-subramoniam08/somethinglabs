@@ -15,6 +15,22 @@ export function DiffusionLifecycle({ engine }: { engine: AnyEngine }) {
     diffEngine.updateParams(params)
   }, [params, diffEngine])
 
+  // Register add/remove callbacks so ControlPanel can modify particles via the store
+  useEffect(() => {
+    const addFn    = (side: 'left' | 'right', type: 'solute' | 'solvent', count: number) =>
+      diffEngine.addParticles(side, type, count)
+    const removeFn = (side: 'left' | 'right', type: 'solute' | 'solvent', count: number) =>
+      diffEngine.removeParticles(side, type, count)
+
+    const store = useDiffusionStore.getState()
+    store.setAddParticlesFn(addFn)
+    store.setRemoveParticlesFn(removeFn)
+    return () => {
+      useDiffusionStore.getState().setAddParticlesFn(null)
+      useDiffusionStore.getState().setRemoveParticlesFn(null)
+    }
+  }, [diffEngine])
+
   // Track user actions for misconception detection
   const { addAction } = useEducationalStore()
   useEffect(() => {

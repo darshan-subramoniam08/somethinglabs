@@ -1,0 +1,5 @@
+export { PendulumPlugin } from './plugin'
+export { PendulumEngine } from './engine/PendulumEngine'
+export { usePendulumStore } from './store/pendulumStore'
+export type { PendulumState, PendulumParams } from './engine/PendulumTypes'
+export { DEFAULT_PARAMS } from './engine/PendulumTypes'

@@ -4,34 +4,17 @@ export type ExpertiseLevel = SimulationMode | 'research'
 
 export type ChallengePhase = 'intro' | 'predict' | 'experiment' | 'observe' | 'reflect' | 'complete'
 
-// Full snapshot of simulation quantities at a point in time
-export interface SimulationSnapshot {
-  omega: number
-  theta: number
-  alpha: number
-  torque: number
-  kineticEnergy: number
-  momentOfInertia: number
-  angularMomentum: number
-  frictionTorque: number
-  elapsed: number
-}
+// Generic snapshot — any numeric quantity keyed by name
+export type SimulationSnapshot = Record<string, number>
 
-// Parameter snapshot
-export interface SimulationParams {
-  mass: number
-  radius: number
-  appliedForce: number
-  forceRadius: number
-  frictionCoefficient: number
-  geometry: string
-}
+// Generic parameter map — any simulation parameter keyed by name
+export type SimulationParams = Record<string, number | string>
 
 // Rich context passed to the AI service on every call
 export interface SimulationContext {
   simulationId: string
   snapshot: SimulationSnapshot | null
-  params: SimulationParams
+  params: Record<string, number | string>
   recentActions: string[]
   mode: SimulationMode
   isRunning: boolean

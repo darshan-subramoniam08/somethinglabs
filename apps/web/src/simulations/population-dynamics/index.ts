@@ -1,0 +1,5 @@
+export { PopulationDynamicsPlugin } from './plugin'
+export { PopulationEngine } from './engine/PopulationEngine'
+export { usePopulationStore } from './store/populationStore'
+export type { PopulationState, PopulationParams } from './engine/PopulationTypes'
+export { DEFAULT_PARAMS } from './engine/PopulationTypes'

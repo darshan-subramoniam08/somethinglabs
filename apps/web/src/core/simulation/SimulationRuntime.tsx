@@ -1,5 +1,6 @@
 import { useRef, useEffect, useCallback, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { Square } from 'lucide-react'
 import { Panel } from '@/shared/components/ui'
 import { TopBar } from '@/shared/components/layout/TopBar'
 import { PlaybackControls } from '@/shared/components/scientific/PlaybackControls'
@@ -7,6 +8,8 @@ import { ModeGate } from '@/shared/components/scientific/ModeGate'
 import { useSimulationStore } from '@/stores/simulationStore'
 import { useEducationalStore } from '@/stores/educationalStore'
 import { useTimelineStore } from '@/stores/timelineStore'
+import { useClassroomStore } from '@/stores/classroomStore'
+import { useUIStore } from '@/stores/uiStore'
 import type { SimulationPlugin, AnyEngine } from './SimulationPlugin'
 
 const SLIDE_LEFT = {
@@ -110,11 +113,16 @@ export function SimulationRuntime({ plugin, onBack }: SimulationRuntimeProps) {
 
   const { setActiveSimulation, setStatus, reset: resetSimStore } = useSimulationStore()
   const { clearActions }  = useEducationalStore()
-  const { record: recordTimeline, clear: clearTimeline } = useTimelineStore()
+  const { record: recordTimeline, clear: clearTimeline, scrubIndex } = useTimelineStore()
   const frameCount = useSimulationStore((s) => s.frameCount)
 
   useEffect(() => {
     setActiveSimulation(plugin.id)
+    // Teacher Mode: always start students in Beginner mode so they aren't
+    // dropped into Engineering-level detail by accident.
+    if (useClassroomStore.getState().teacherMode) {
+      useUIStore.getState().setMode('beginner')
+    }
     return () => { resetSimStore(); clearTimeline() }
   }, [plugin.id, setActiveSimulation, resetSimStore, clearTimeline])
 
@@ -163,11 +171,11 @@ export function SimulationRuntime({ plugin, onBack }: SimulationRuntimeProps) {
         }
       />
 
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex flex-1 min-h-0 overflow-hidden">
         {/* Left sidebar */}
         <motion.aside
           {...SLIDE_LEFT}
-          className="w-72 shrink-0 flex flex-col gap-2.5 p-3 overflow-y-auto bg-surface-1 border-r border-surface-4"
+          className="w-72 shrink-0 flex flex-col gap-2.5 p-3 overflow-y-auto min-h-0 bg-surface-1 border-r border-surface-4"
         >
           {leftPanels.map((reg) => (
             <PanelShell key={reg.id} reg={reg} />
@@ -180,12 +188,23 @@ export function SimulationRuntime({ plugin, onBack }: SimulationRuntimeProps) {
           <div className="absolute top-4 left-4 pointer-events-none">
             <StatusBadge />
           </div>
+          {/* Scrub overlay — dims canvas and shows historical-data warning */}
+          {scrubIndex !== null && (
+            <div className="absolute inset-0 pointer-events-none bg-surface-0/30 backdrop-blur-[1px] flex items-end justify-center pb-6">
+              <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-surface-2/90 border border-accent-amber/40 shadow-lg">
+                <Square size={10} className="text-accent-amber fill-accent-amber" />
+                <span className="text-2xs font-semibold text-accent-amber tracking-wide">
+                  Scrubbing — historical data
+                </span>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Right sidebar */}
         <motion.aside
           {...SLIDE_RIGHT}
-          className="w-80 shrink-0 flex flex-col gap-2.5 p-3 overflow-y-auto bg-surface-1 border-l border-surface-4"
+          className="w-80 shrink-0 flex flex-col gap-2.5 p-3 overflow-y-auto min-h-0 bg-surface-1 border-l border-surface-4"
         >
           {rightPanels.map((reg) => (
             <PanelShell key={reg.id} reg={reg} />

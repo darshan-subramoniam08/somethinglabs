@@ -10,6 +10,7 @@ import { useUIStore } from '@/stores/uiStore'
 
 export { DiagnosticsPanel as RotationalDiagnosticsPanel }
 export { TimelineScrubber as RotationalTimelineScrubber }
+export { IntegratorComparisonPanel as RotationalIntegratorComparison } from './IntegratorComparisonPanel'
 
 export function RotationalExperimentComparison() {
   const params  = useRotationalStore((s) => s.params)

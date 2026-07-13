@@ -4,6 +4,7 @@ import { Button } from '@/shared/components/ui'
 import { useRotationalStore } from '../store/rotationalStore'
 import { useSimulationStore } from '@/stores/simulationStore'
 import { useEducationalStore } from '@/stores/educationalStore'
+import { useTimelineStore } from '@/stores/timelineStore'
 import { useLabContext } from '../LabContext'
 import { CHART_COLORS } from '@/shared/graphing/chartConfig'
 import { formatSci } from '@/lib/math'
@@ -86,9 +87,17 @@ function Divider() {
 
 export function MeasurementPanel() {
   const { physicsState, derived } = useRotationalStore()
-  const elapsedTime = useSimulationStore((s) => s.elapsedTime)
-  const status      = useSimulationStore((s) => s.status)
-  const { exportCSV } = useLabContext()
+  const elapsedTime    = useSimulationStore((s) => s.elapsedTime)
+  const status         = useSimulationStore((s) => s.status)
+  const scrubOverride  = useTimelineStore((s) => s.scrubOverride)
+  const scrubIndex     = useTimelineStore((s) => s.scrubIndex)
+  const { exportCSV }  = useLabContext()
+
+  // Use scrub snapshot values when timeline is being scrubbed
+  const displayOmega = scrubOverride?.omega   ?? physicsState.omega
+  const displayTheta = scrubOverride?.theta   ?? physicsState.theta
+  const displayKE    = scrubOverride?.KE      ?? derived?.kineticEnergy    ?? 0
+  const displayL     = scrubOverride?.L       ?? derived?.angularMomentum  ?? 0
 
   const peakRef = useRef<PeakRef>({ omega: 0, torque: 0, energy: 0 })
 
@@ -118,15 +127,15 @@ export function MeasurementPanel() {
           <Readout
             quantityKey="omega"
             label="ω ang. velocity"
-            value={physicsState.omega}
-            peak={peakRef.current.omega}
+            value={displayOmega}
+            peak={scrubIndex !== null ? undefined : peakRef.current.omega}
             unit="rad/s"
             color={CHART_COLORS.angularVel}
           />
           <Readout
             quantityKey="theta"
             label="θ ang. position"
-            value={physicsState.theta}
+            value={displayTheta}
             unit="rad"
             color={CHART_COLORS.momentum}
           />
@@ -151,8 +160,8 @@ export function MeasurementPanel() {
             <Readout
               quantityKey="KE"
               label="KE kinetic"
-              value={derived.kineticEnergy}
-              peak={peakRef.current.energy}
+              value={displayKE}
+              peak={scrubIndex !== null ? undefined : peakRef.current.energy}
               unit="J"
               color={CHART_COLORS.energy}
             />
@@ -170,7 +179,7 @@ export function MeasurementPanel() {
             <Readout
               quantityKey="L"
               label="L ang. momentum"
-              value={derived.angularMomentum}
+              value={displayL}
               unit="kg·m²/s"
               color={CHART_COLORS.momentum}
             />

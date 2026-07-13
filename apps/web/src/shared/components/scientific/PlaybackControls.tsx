@@ -1,6 +1,8 @@
 import { Play, Pause, Square, RotateCcw } from 'lucide-react'
 import { Button } from '../ui/Button'
 import { useSimulationStore } from '@/stores/simulationStore'
+import { useClassroomStore } from '@/stores/classroomStore'
+import { useEducationalStore } from '@/stores/educationalStore'
 import type { PlaybackStatus } from '@/types'
 
 interface PlaybackControlsProps {
@@ -18,10 +20,19 @@ const STATUS_ICONS: Record<PlaybackStatus, typeof Play> = {
 
 export function PlaybackControls({ onPlay, onPause, onStop, onReset }: PlaybackControlsProps) {
   const { status, elapsedTime } = useSimulationStore()
+  const teacherMode    = useClassroomStore((s) => s.teacherMode)
+  const activeChallenge = useEducationalStore((s) => s.activeChallenge)
+  const challengePhase  = useEducationalStore((s) => s.challengePhase)
+
+  // In Teacher Mode, require a locked prediction before play becomes available
+  // (only while a guided challenge is open and still in its intro/predict phase).
+  const predictionPending = teacherMode && activeChallenge !== null &&
+    (challengePhase === 'intro' || challengePhase === 'predict')
+  const playBlocked = predictionPending && status !== 'playing'
 
   const handlePlayPause = () => {
     if (status === 'playing') onPause()
-    else onPlay()
+    else if (!playBlocked) onPlay()
   }
 
   const formatTime = (t: number) => {
@@ -43,7 +54,8 @@ export function PlaybackControls({ onPlay, onPause, onStop, onReset }: PlaybackC
         variant={status === 'playing' ? 'primary' : 'ghost'}
         size="icon"
         onClick={handlePlayPause}
-        title={status === 'playing' ? 'Pause' : 'Play'}
+        disabled={playBlocked}
+        title={playBlocked ? 'Make a prediction first (Teacher Mode)' : status === 'playing' ? 'Pause' : 'Play'}
         className={status !== 'playing' ? 'hover:text-accent-cyan' : ''}
       >
         <PlayPauseIcon size={15} />

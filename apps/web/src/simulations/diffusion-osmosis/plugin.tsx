@@ -195,12 +195,12 @@ export const DiffusionOsmosisPlugin: SimulationPlugin = {
       simulationId: 'diffusion-osmosis',
       snapshot:     null,
       params: {
-        mass:                params.particleCount,
-        radius:              params.soluteRadius,
-        appliedForce:        params.temperature,
-        forceRadius:         params.solutePermeability,
-        frictionCoefficient: params.solventPermeability,
-        geometry:            `${physicsState?.concentrationLeft ?? 0} left / ${physicsState?.concentrationRight ?? 0} right`,
+        particleCount:       params.particleCount,
+        temperature:         params.temperature,
+        solutePermeability:  params.solutePermeability,
+        solventPermeability: params.solventPermeability,
+        concentrationLeft:   physicsState?.concentrationLeft ?? 0,
+        concentrationRight:  physicsState?.concentrationRight ?? 0,
       },
       recentActions: [],
       mode:          'beginner',
@@ -251,16 +251,21 @@ export const DiffusionOsmosisPlugin: SimulationPlugin = {
 
   exportCSV(engine: AnyEngine): void {
     const diffEngine = engine as unknown as DiffusionEngine
-    const { state }  = diffEngine
+    const { history, state } = diffEngine
     if (!state) return
 
-    const headers  = 'time,concentrationLeft,concentrationRight,netFlux,osmoticPressure,temperature\n'
-    const row      = `${state.time.toFixed(3)},${state.concentrationLeft},${state.concentrationRight},${state.netFlux.toFixed(3)},${state.osmoticPressure.toFixed(2)},${state.temperature}\n`
-    const blob     = new Blob([headers + row], { type: 'text/csv;charset=utf-8;' })
-    const url      = URL.createObjectURL(blob)
-    const a        = document.createElement('a')
-    a.href         = url
-    a.download     = `diffusion-osmosis-${Date.now()}.csv`
+    const headers = 'time,concentrationLeft,concentrationRight,netFlux,osmoticPressure,temperature\n'
+    const rows = history.length > 0
+      ? history.map((r) =>
+          `${r.time},${r.concentrationLeft},${r.concentrationRight},${r.netFlux},${r.osmoticPressure},${r.temperature}`
+        ).join('\n') + '\n'
+      : `${state.time.toFixed(3)},${state.concentrationLeft},${state.concentrationRight},${state.netFlux.toFixed(3)},${state.osmoticPressure.toFixed(4)},${state.temperature}\n`
+
+    const blob = new Blob([headers + rows], { type: 'text/csv;charset=utf-8;' })
+    const url  = URL.createObjectURL(blob)
+    const a    = document.createElement('a')
+    a.href     = url
+    a.download = `diffusion-osmosis-${Date.now()}.csv`
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)

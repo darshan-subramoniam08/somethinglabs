@@ -1,4 +1,4 @@
-import type { AIService } from './AIService'
+import type { AIService, AIStreamChunk } from './AIService'
 import type {
   SimulationContext,
   ExpertiseLevel,
@@ -6,13 +6,22 @@ import type {
   Misconception,
   ExperimentSuggestion,
   SimulationSnapshot,
-  SimulationParams,
 } from '@/types/ai'
+
+// Internal type for rotational dynamics param access
+interface RotationalParams {
+  mass: number
+  radius: number
+  appliedForce: number
+  forceRadius: number
+  frictionCoefficient: number
+  geometry: string
+}
 
 const delay = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
-const f2 = (n: number) => n.toFixed(2)
-const f3 = (n: number) => n.toFixed(3)
+const f2 = (n: number | undefined | null) => (n ?? 0).toFixed(2)
+const f3 = (n: number | undefined | null) => (n ?? 0).toFixed(3)
 
 // Detect which physics concept the question is primarily about
 function detectConcept(question: string): string {
@@ -40,7 +49,7 @@ function detectConcept(question: string): string {
 
 function torqueExplanation(
   s: SimulationSnapshot | null,
-  p: SimulationParams,
+  p: RotationalParams,
   level: ExpertiseLevel
 ): Explanation {
   const torqueVal = s ? f2(s.torque) : '—'
@@ -56,7 +65,7 @@ function torqueExplanation(
 
   return {
     headline: 'What is torque?',
-    body: bodies[level] ?? bodies.beginner,
+    body: (bodies[level] ?? bodies.beginner) + ' [highlight:tau,tau_applied]',
     equations: ['τ = r × F', `τ = ${torqueVal} N·m`],
     deepDive: level === 'beginner'
       ? 'Mathematically, torque = force × lever arm. The lever arm is the perpendicular distance from the rotation axis to the line of action of the force. Torque has units of Newton-meters (N·m).'
@@ -68,7 +77,7 @@ function torqueExplanation(
 
 function omegaExplanation(
   s: SimulationSnapshot | null,
-  _p: SimulationParams,
+  _p: RotationalParams,
   level: ExpertiseLevel
 ): Explanation {
   const omegaVal = s ? f2(s.omega) : '—'
@@ -88,7 +97,7 @@ function omegaExplanation(
 
   return {
     headline: isAccelerating ? 'Why is angular velocity increasing?' : 'What is angular velocity?',
-    body: bodies[level] ?? bodies.beginner,
+    body: (bodies[level] ?? bodies.beginner) + ' [highlight:omega,alpha]',
     equations: ['ω = ∫α dt', `ω = ${omegaVal} rad/s`, `α = τ/I = ${alphaVal} rad/s²`],
     deepDive: 'Angular velocity ω is measured in radians per second (rad/s). One full revolution is 2π ≈ 6.28 rad, so ω = 1 rad/s means roughly 9.5 RPM. The disk completes one full rotation every 2π/ω seconds.',
     relatedConcepts: ['torque', 'angular-acceleration', 'moment-of-inertia'],
@@ -98,7 +107,7 @@ function omegaExplanation(
 
 function alphaExplanation(
   s: SimulationSnapshot | null,
-  _p: SimulationParams,
+  _p: RotationalParams,
   level: ExpertiseLevel
 ): Explanation {
   const alphaVal  = s ? f2(s.alpha) : '—'
@@ -114,7 +123,7 @@ function alphaExplanation(
 
   return {
     headline: 'What is angular acceleration?',
-    body: bodies[level] ?? bodies.beginner,
+    body: (bodies[level] ?? bodies.beginner) + ' [highlight:alpha,tau]',
     equations: ['α = τ_net / I', `α = ${torqueVal} / ${inertiaVal} = ${alphaVal} rad/s²`],
     deepDive: 'Angular acceleration is the rotational analogue of linear acceleration. Just as F = ma, we have τ = Iα. The moment of inertia I plays the role of mass — larger I means harder to accelerate rotationally.',
     relatedConcepts: ['torque', 'moment-of-inertia', 'newton-second-law'],
@@ -124,7 +133,7 @@ function alphaExplanation(
 
 function inertiaExplanation(
   s: SimulationSnapshot | null,
-  p: SimulationParams,
+  p: RotationalParams,
   level: ExpertiseLevel
 ): Explanation {
   const inertiaVal = s ? f2(s.momentOfInertia) : '—'
@@ -141,7 +150,7 @@ function inertiaExplanation(
 
   return {
     headline: 'What is moment of inertia?',
-    body: bodies[level] ?? bodies.beginner,
+    body: (bodies[level] ?? bodies.beginner) + ' [highlight:I,alpha]',
     equations: [`I = ${formula} = ${inertiaVal} kg·m²`],
     deepDive: 'Unlike mass (which is fixed), moment of inertia depends on HOW mass is distributed relative to the rotation axis. A hollow ring has all its mass at the rim (I = MR²), while a solid disk distributes mass uniformly (I = ½MR²). Same mass, same radius — but the ring is twice as hard to spin!',
     relatedConcepts: ['torque', 'angular-acceleration', 'geometry'],
@@ -151,7 +160,7 @@ function inertiaExplanation(
 
 function energyExplanation(
   s: SimulationSnapshot | null,
-  p: SimulationParams,
+  p: RotationalParams,
   level: ExpertiseLevel
 ): Explanation {
   const keVal      = s ? f2(s.kineticEnergy) : '—'
@@ -170,7 +179,7 @@ function energyExplanation(
 
   return {
     headline: hasFriction ? 'Why is energy being lost?' : 'What is rotational kinetic energy?',
-    body: bodies[level] ?? bodies.beginner,
+    body: (bodies[level] ?? bodies.beginner) + ' [highlight:KE,omega]',
     equations: ['KE = ½Iω²', `KE = ${keVal} J`],
     deepDive: 'Rotational KE = ½Iω² is the direct rotational analogue of ½mv². The faster the spin AND the larger the inertia, the more energy is stored. A flywheel stores energy exactly this way — and that\'s why heavy flywheels smooth out engine power output.',
     relatedConcepts: ['moment-of-inertia', 'angular-velocity', 'friction', 'power'],
@@ -180,7 +189,7 @@ function energyExplanation(
 
 function frictionExplanation(
   s: SimulationSnapshot | null,
-  p: SimulationParams,
+  p: RotationalParams,
   level: ExpertiseLevel
 ): Explanation {
   const frictionTorque = s ? f2(Math.abs(s.frictionTorque)) : '—'
@@ -212,7 +221,7 @@ function frictionExplanation(
 
 function radiusExplanation(
   _s: SimulationSnapshot | null,
-  p: SimulationParams,
+  p: RotationalParams,
   level: ExpertiseLevel
 ): Explanation {
   const forceRadius = f2(p.forceRadius)
@@ -237,7 +246,7 @@ function radiusExplanation(
 
 function geometryExplanation(
   s: SimulationSnapshot | null,
-  p: SimulationParams,
+  p: RotationalParams,
   level: ExpertiseLevel
 ): Explanation {
   const inertiaVal = s ? f2(s.momentOfInertia) : '—'
@@ -263,7 +272,7 @@ function geometryExplanation(
 
 function momentumExplanation(
   s: SimulationSnapshot | null,
-  _p: SimulationParams,
+  _p: RotationalParams,
   level: ExpertiseLevel
 ): Explanation {
   const momVal    = s ? f2(s.angularMomentum) : '—'
@@ -289,7 +298,7 @@ function momentumExplanation(
 
 function graphExplanation(
   s: SimulationSnapshot | null,
-  p: SimulationParams,
+  p: RotationalParams,
   level: ExpertiseLevel
 ): Explanation {
   const hasFriction = p.frictionCoefficient > 0
@@ -323,7 +332,7 @@ function graphExplanation(
 
 function integratorExplanation(
   _s: SimulationSnapshot | null,
-  _p: SimulationParams,
+  _p: RotationalParams,
   level: ExpertiseLevel
 ): Explanation {
   const bodies: Record<ExpertiseLevel, string> = {
@@ -345,7 +354,7 @@ function integratorExplanation(
 
 function experimentSuggestion(
   _s: SimulationSnapshot | null,
-  p: SimulationParams,
+  p: RotationalParams,
   level: ExpertiseLevel
 ): ExperimentSuggestion {
   const suggestions: Partial<Record<ExpertiseLevel, ExperimentSuggestion>> = {
@@ -381,7 +390,7 @@ function experimentSuggestion(
 
 type ConceptFn = (
   s: SimulationSnapshot | null,
-  p: SimulationParams,
+  p: RotationalParams,  // cast at call site for rotational-specific access
   level: ExpertiseLevel
 ) => Explanation
 
@@ -403,7 +412,7 @@ const CONCEPT_MAP: Record<string, ConceptFn> = {
 
 function generalExplanation(
   s: SimulationSnapshot | null,
-  p: SimulationParams,
+  p: RotationalParams,
   level: ExpertiseLevel
 ): Explanation {
   const omegaVal = s ? f2(s.omega) : '0.00'
@@ -441,12 +450,9 @@ function diffusionExplanation(
   const isTemp         = q.match(/temperature|faster|slower|speed|kinetic/)
   const isPermeability = q.match(/membrane|permeable|pore|cross/)
 
-  // Geometry param holds the concentration info in our diffusion context mapping
-  const geometry = context.params.geometry ?? ''
-  const [leftStr, rightStr] = geometry.toString().split(' / ')
-  const leftC  = parseInt(leftStr  ?? '0') || 0
-  const rightC = parseInt(rightStr?.replace(' right', '') ?? '0') || 0
-  const temp   = context.params.appliedForce  // temperature mapped here
+  const leftC  = (context.params.concentrationLeft  as number) || 0
+  const rightC = (context.params.concentrationRight as number) || 0
+  const temp   = (context.params.temperature        as number) || 300
   const deltaC = leftC - rightC
 
   if (isEquilibrium) {
@@ -525,6 +531,421 @@ function diffusionExplanation(
   }
 }
 
+// ---------- population dynamics domain handler ----------
+
+function populationExplanation(
+  question: string,
+  context: SimulationContext,
+  level: ExpertiseLevel
+): Explanation {
+  const q = question.toLowerCase()
+  const prey  = f2(context.snapshot?.prey ?? (context.params.initialPrey as number) ?? 0)
+  const pred  = f2(context.snapshot?.predators ?? (context.params.initialPredators as number) ?? 0)
+  const alpha = f2(context.params.alpha as number)
+  const beta  = f2(context.params.beta as number)
+  const gamma = f2(context.params.gamma as number)
+  const delta = f2(context.params.delta as number)
+  const eqPrey = (context.params.delta as number) > 0 ? f2((context.params.gamma as number) / (context.params.delta as number)) : '—'
+  const eqPred = (context.params.beta as number)  > 0 ? f2((context.params.alpha as number) / (context.params.beta as number))  : '—'
+
+  const isLag        = q.match(/lag|peak|after|delay|behind|follow/)
+  const isEquilibrium = q.match(/equilibri|balance|center|average|steady/)
+  const isCarrying   = q.match(/carrying|capacity|logistic|limit|crowd/)
+  const isExtinction = q.match(/extinct|die out|zero|collapse|crash/)
+  const isDeathRate  = q.match(/death rate|raise.*predator|kill.*predator|paradox/)
+
+  if (isLag) {
+    return {
+      headline: 'Why predators peak after prey',
+      body: {
+        beginner:    `Right now there are ${prey} prey and ${pred} predators. When prey are plentiful, predators eat well and slowly have more babies — but that takes time, so predators keep rising even after prey start dropping. That delay is why the predator peak always comes later.`,
+        ap:          `The predator equation dy/dt = δxy − γy keeps growing while prey x stays high. Predators only stop increasing once δx falls below γ = ${gamma}, which happens after the prey peak. With current counts (prey ${prey}, predators ${pred}) this produces the classic quarter-cycle phase lag.`,
+        engineering: `Linearizing about the equilibrium (${eqPrey}, ${eqPred}) yields imaginary eigenvalues ±i√(αγ) = ±i√(${alpha}·${gamma}), giving a 90° phase offset between the prey and predator oscillations — the lag is structural, not incidental.`,
+        research:    `The Hopf-center structure of Lotka-Volterra forces a π/2 phase relationship between x(t) and y(t) in the linear regime; the conserved quantity constrains trajectories to closed orbits with fixed relative phase.`,
+      }[level] ?? '',
+      equations: ['dy/dt = δxy − γy', 'lag ≈ quarter cycle'],
+      level,
+      relatedConcepts: ['predator-prey', 'phase lag', 'oscillation'],
+    }
+  }
+
+  if (isDeathRate || isEquilibrium) {
+    return {
+      headline: 'The equilibrium point and the death-rate paradox',
+      body: {
+        beginner:    `The populations circle around a balance point. Right now that balance is about ${eqPrey} prey and ${eqPred} predators. Surprisingly, if predators die faster, the AVERAGE number of prey goes UP, because there's less hunting pressure.`,
+        ap:          `Equilibrium sits at (γ/δ, α/β) = (${eqPrey}, ${eqPred}). The time-averaged prey population equals γ/δ, so raising the predator death rate γ = ${gamma} actually raises average prey — the counterintuitive Lotka-Volterra paradox.`,
+        engineering: `Setting dx/dt = dy/dt = 0 gives the fixed point (γ/δ, α/β) = (${eqPrey}, ${eqPred}). Period-averaging the equations shows ⟨x⟩ = γ/δ and ⟨y⟩ = α/β exactly — each mean depends only on the OTHER species' parameters.`,
+        research:    `The neutrally stable center at (γ/δ, α/β) means the orbit-averaged densities are parameter-fixed. This underlies pesticide-induced pest resurgence: increasing predator mortality raises mean prey abundance.`,
+      }[level] ?? '',
+      equations: ['x* = γ/δ', 'y* = α/β', `(${eqPrey}, ${eqPred})`],
+      level,
+      relatedConcepts: ['equilibrium', 'stability', 'averaging'],
+    }
+  }
+
+  if (isCarrying) {
+    return {
+      headline: 'Carrying capacity and logistic growth',
+      body: {
+        beginner:    'Carrying capacity is the most prey the environment can support. When you turn it on, prey growth slows as they get crowded, which can calm the wild boom-and-bust cycles into a steadier balance.',
+        ap:          'Adding a logistic term makes prey growth αx(1 − x/K). This introduces damping, so the closed Lotka-Volterra orbits become an inward spiral toward a stable equilibrium rather than endless cycles.',
+        engineering: 'The logistic modification αx(1−x/K) − βxy converts the neutrally-stable center into an asymptotically stable spiral (eigenvalues gain negative real parts). The system now has a true attractor rather than a continuum of closed orbits.',
+        research:    'The Rosenzweig-MacArthur extension with prey self-limitation shifts the Jacobian eigenvalues into the left half-plane, replacing the conservative center with a damped focus — and, with a Type-II response, can produce limit cycles (the paradox of enrichment).',
+      }[level] ?? '',
+      equations: ['dx/dt = αx(1 − x/K) − βxy'],
+      level,
+      relatedConcepts: ['logistic growth', 'carrying capacity', 'stability'],
+    }
+  }
+
+  if (isExtinction) {
+    return {
+      headline: 'Can a population go extinct here?',
+      body: {
+        beginner:    `In this ideal model the populations never quite hit zero — they swing low (currently prey ${prey}, predators ${pred}) and bounce back. Real ecosystems add randomness that can push a low population to true extinction.`,
+        ap:          'The pure Lotka-Volterra model has closed orbits that approach but never reach zero, so neither species goes extinct analytically. Numerical error or added noise can break this idealization at very low densities.',
+        engineering: 'Because trajectories are closed level sets of the conserved quantity, x and y stay strictly positive. However, when populations dip to O(1) individuals, the continuous ODE is a poor model — discrete stochastic effects dominate and extinction becomes possible.',
+        research:    'The deterministic model is structurally unstable: any stochastic perturbation (demographic noise) makes the boundary x=0 or y=0 absorbing, so mean-time-to-extinction becomes finite despite the deterministic center.',
+      }[level] ?? '',
+      equations: ['x, y > 0 for all t (deterministic)'],
+      level,
+      relatedConcepts: ['extinction', 'stochasticity', 'stability'],
+    }
+  }
+
+  // Default: what is a predator-prey cycle
+  return {
+    headline: 'Predator-prey cycles',
+    body: {
+      beginner:    `Prey (${prey}) and predators (${pred}) are locked in a loop: lots of prey feeds a predator boom, the predators eat the prey down, then predators starve and decline, letting prey recover — and it repeats.`,
+      ap:          `This is the Lotka-Volterra model: dx/dt = αx − βxy and dy/dt = δxy − γy. With α=${alpha}, β=${beta}, γ=${gamma}, δ=${delta}, the populations orbit the equilibrium (${eqPrey}, ${eqPred}) in sustained cycles.`,
+      engineering: `The coupled ODEs dx/dt = αx − βxy, dy/dt = δxy − γy conserve V = δx − γ ln x + βy − α ln y, so orbits are closed level curves. RK4 preserves these; Euler injects energy and spirals outward — visible in the phase portrait.`,
+      research:    `Lotka-Volterra is the canonical conservative population model. Its first integral defines a foliation of the positive quadrant by closed orbits around the center (γ/δ, α/β); it is the ecological analogue of an undamped nonlinear oscillator.`,
+    }[level] ?? '',
+    equations: ['dx/dt = αx − βxy', 'dy/dt = δxy − γy'],
+    level,
+    relatedConcepts: ['Lotka-Volterra', 'oscillation', 'equilibrium'],
+  }
+}
+
+// ---------- enzyme kinetics domain handler ----------
+
+function enzymeExplanation(
+  question: string,
+  context: SimulationContext,
+  level: ExpertiseLevel
+): Explanation {
+  const q = question.toLowerCase()
+  const s     = f2(context.snapshot?.substrate ?? (context.params.substrateConc as number) ?? 0)
+  const rate  = f3(context.snapshot?.rate ?? 0)
+  const vmax  = f2((context.params.vmax as number) ?? 0)
+  const km    = f2((context.params.apparentKm as number) ?? (context.params.km as number) ?? 0)
+  const enzyme = f2(context.params.enzymeConc as number)
+  const inhType = (context.params.inhibitorType as string) ?? 'none'
+
+  const isSaturation = q.match(/saturat|level off|plateau|maximum|ceiling|flat|keep rising/)
+  const isVmax       = q.match(/vmax|maximum rate|top speed|double.*enzyme|enzyme conc/)
+  const isKm         = q.match(/\bkm\b|half|affinity|michaelis/)
+  const isInhibition = q.match(/inhibit|competit|noncompet|block|poison/)
+  const isLineweaver = q.match(/lineweaver|burk|double recipro|1\/v/)
+
+  if (isInhibition || inhType !== 'none') {
+    const competitive = inhType === 'competitive' || q.includes('competit')
+    return {
+      headline: competitive ? 'Competitive inhibition' : 'Non-competitive inhibition',
+      body: {
+        beginner:    competitive
+          ? 'A competitive inhibitor looks like the substrate and fights for the same spot on the enzyme. Add enough real substrate and it wins the competition, so the top speed (Vmax) is still reached — but you need more substrate to get there.'
+          : 'A non-competitive inhibitor sticks to a different part of the enzyme and jams it no matter what. Extra substrate cannot fix this, so the top speed (Vmax) drops.',
+        ap:          competitive
+          ? `Competitive inhibitors raise apparent Km to ${km} mM while Vmax (${vmax} mM/s) stays fixed. Saturating substrate out-competes the inhibitor. On Lineweaver-Burk the y-intercept (1/Vmax) is unchanged; the slope steepens.`
+          : `Non-competitive inhibitors lower apparent Vmax to ${vmax} mM/s while Km (${km} mM) is unchanged. Substrate cannot displace them. On Lineweaver-Burk the x-intercept (−1/Km) is unchanged; the y-intercept rises.`,
+        engineering: competitive
+          ? `Km_app = Km(1+[I]/Ki), Vmax fixed. The inhibitor competes for the active site, so as [S]→∞ the ES fraction →1 and full Vmax is recovered. LB lines pivot about a common 1/Vmax intercept.`
+          : `Vmax_app = Vmax/(1+[I]/Ki), Km fixed. The inhibitor binds an allosteric site independent of substrate occupancy, so no amount of [S] restores Vmax. LB lines share the −1/Km intercept.`,
+        research:    competitive
+          ? 'Pure competitive inhibition: α = 1+[I]/Ki multiplies Km, α′ = 1. Secondary (Dixon) replots of slope vs [I] give Ki.'
+          : 'Pure non-competitive inhibition (α = α′ = 1+[I]/Ki) scales Vmax without altering Km; mixed inhibition arises when α ≠ α′.',
+      }[level] ?? '',
+      equations: competitive ? ['Km_app = Km(1+[I]/Ki)', 'Vmax unchanged'] : ['Vmax_app = Vmax/(1+[I]/Ki)', 'Km unchanged'],
+      level,
+      relatedConcepts: ['inhibition', 'Vmax', 'Km', 'Lineweaver-Burk'],
+    }
+  }
+
+  if (isLineweaver) {
+    return {
+      headline: 'Reading the Lineweaver-Burk plot',
+      body: {
+        beginner:    'The Lineweaver-Burk plot flips the curve into a straight line by plotting 1/rate against 1/substrate. A straight line is easier to read exact values from than a curve.',
+        ap:          `Lineweaver-Burk: 1/v = (Km/Vmax)(1/[S]) + 1/Vmax. The y-intercept is 1/Vmax (currently 1/${vmax}) and the x-intercept is −1/Km. Inhibitors shift these intercepts in diagnostic ways.`,
+        engineering: `The double-reciprocal linearization 1/v = (Km/Vmax)(1/[S]) + 1/Vmax has slope Km/Vmax and intercept 1/Vmax. It over-weights low-[S] noise, so modern practice prefers non-linear regression — but it remains the clearest teaching diagnostic for inhibition type.`,
+        research:    'The Lineweaver-Burk transform is statistically biased (error amplification at low [S]); Eadie-Hofstee or Hanes-Woolf are preferable, though all three are superseded by direct non-linear fitting of the Michaelis-Menten equation.',
+      }[level] ?? '',
+      equations: ['1/v = (Km/Vmax)(1/[S]) + 1/Vmax'],
+      level,
+      relatedConcepts: ['Lineweaver-Burk', 'Vmax', 'Km'],
+    }
+  }
+
+  if (isVmax) {
+    return {
+      headline: 'Vmax and enzyme amount',
+      body: {
+        beginner:    `Vmax is the fastest the reaction can go — right now about ${vmax} mM/s. It depends on how much enzyme you have (${enzyme} mM): double the enzyme and Vmax doubles, because there are twice as many workers.`,
+        ap:          `Vmax = kcat·[E]_total = ${vmax} mM/s. It scales linearly with enzyme concentration (${enzyme} mM). Km, however, is independent of [E] — it reflects enzyme-substrate affinity, not amount.`,
+        engineering: `Vmax = kcat·[E]_total ⇒ ∂Vmax/∂[E] = kcat. Doubling [E] rescales the v-vs-[S] hyperbola vertically while its half-saturation point Km is invariant, since Km = (k₋₁+kcat)/k₁ contains no [E] term.`,
+        research:    'Vmax is an extensive property (∝ [E]_total); kcat = Vmax/[E]_total is the intensive turnover number. Km is a ratio of microscopic rate constants and independent of enzyme loading.',
+      }[level] ?? '',
+      equations: ['Vmax = kcat·[E]_total', `Vmax = ${vmax} mM/s`],
+      level,
+      relatedConcepts: ['Vmax', 'kcat', 'enzyme concentration'],
+    }
+  }
+
+  if (isKm) {
+    return {
+      headline: 'What Km means',
+      body: {
+        beginner:    `Km (${km} mM) is the substrate level where the enzyme runs at half its top speed. A low Km means the enzyme grabs substrate easily; a high Km means it needs a lot of substrate to get going.`,
+        ap:          `Km = ${km} mM is the substrate concentration giving v = Vmax/2. It measures apparent affinity: lower Km = higher affinity. At [S] = ${s} mM the enzyme is running at v = ${rate} mM/s.`,
+        engineering: `Km = (k₋₁+kcat)/k₁. It equals [S] at half-Vmax and characterizes the enzyme-substrate pair. Specificity is better captured by kcat/Km, the pseudo-second-order rate constant for E+S at low substrate.`,
+        research:    'Km approximates the dissociation constant only when kcat ≪ k₋₁ (rapid equilibrium). The specificity constant kcat/Km is diffusion-limited at its ceiling (~10⁸–10⁹ M⁻¹s⁻¹).',
+      }[level] ?? '',
+      equations: ['v = Vmax/2 at [S] = Km', `Km = ${km} mM`],
+      level,
+      relatedConcepts: ['Km', 'affinity', 'specificity'],
+    }
+  }
+
+  // Default / saturation
+  void isSaturation
+  return {
+    headline: 'Why the reaction rate saturates',
+    body: {
+      beginner:    `Each enzyme handles one substrate at a time. With [S] = ${s} mM the rate is ${rate} mM/s. As you add more substrate the enzymes get busier until they're all occupied — then the rate maxes out at Vmax (${vmax} mM/s) and can't rise further.`,
+      ap:          `The Michaelis-Menten rate law v = Vmax·[S]/(Km+[S]) gives v = ${rate} mM/s at [S] = ${s} mM. As [S] ≫ Km = ${km} mM, v → Vmax = ${vmax} mM/s. The plateau reflects a fixed, saturable enzyme pool.`,
+      engineering: `Under the steady-state (Briggs-Haldane) approximation d[ES]/dt ≈ 0, v = kcat[E]_total[S]/(Km+[S]). At high [S] essentially all enzyme is ES, so v → Vmax. Half-saturation occurs at [S] = Km = ${km} mM.`,
+      research:    `The Michaelis-Menten hyperbola is the steady-state solution of the E+S⇌ES→E+P scheme. Saturation is the signature of a finite catalyst pool; deviations (sigmoidal v-[S]) indicate cooperativity beyond the single-site model.`,
+    }[level] ?? '',
+    equations: ['v = Vmax·[S]/(Km+[S])', `Vmax = ${vmax} mM/s`],
+    level,
+    relatedConcepts: ['saturation', 'Michaelis-Menten', 'Vmax', 'Km'],
+  }
+}
+
+// ---------- projectile motion domain handler ----------
+
+function projectileExplanation(
+  question: string,
+  context: SimulationContext,
+  level: ExpertiseLevel
+): Explanation {
+  const q = question.toLowerCase()
+  const angle = f2(context.params.launchAngle as number)
+  const speed = f2(context.params.launchSpeed as number)
+  const g     = f2(context.params.gravity as number)
+  const drag  = (context.params.airResistance as string) === 'on'
+  const range = f2(context.snapshot?.range ?? 0)
+
+  const isOptimal = q.match(/optimal|45|best angle|max.*range|farthest|furthest/)
+  const isDrag    = q.match(/air|drag|resistance|wind/)
+  const isGravity = q.match(/gravity|moon|planet|mars|weaker|stronger/)
+  const isParabola = q.match(/parabola|shape|curve|why.*arc/)
+  const isHeight  = q.match(/height|high|apex|top|peak/)
+
+  if (isOptimal) {
+    return {
+      headline: 'Why 45° maximizes range',
+      body: {
+        beginner:    `At 45° you balance going forward with staying in the air. Right now you're at ${angle}°. Too flat and it lands fast; too steep and it just goes up. 45° is the sweet spot for maximum distance (with no air resistance).`,
+        ap:          `Range R = v₀²sin(2θ)/g is maximized when sin(2θ)=1, i.e. θ=45°. With v₀=${speed} m/s and g=${g} m/s², complementary angles like 30° and 60° give equal ranges because sin(2θ) is symmetric about 45°.`,
+        engineering: `Maximizing R(θ)=v₀²sin(2θ)/g gives dR/dθ = 2v₀²cos(2θ)/g = 0 ⇒ θ=45° (drag-free). With drag the optimum drops below 45° since quadratic air resistance penalizes the longer, faster flights of higher launches.`,
+        research:    `The drag-free range is an extremal problem with the analytic optimum at π/4. Introducing quadratic drag breaks the closed-form symmetry; the optimal angle becomes a monotone-decreasing function of the drag parameter ρCdA/m.`,
+      }[level] ?? '',
+      equations: ['R = v₀²·sin(2θ)/g', 'θ_opt = 45° (no drag)'],
+      level,
+      relatedConcepts: ['range', 'launch angle', 'kinematics'],
+    }
+  }
+
+  if (isDrag) {
+    return {
+      headline: 'How air resistance changes the flight',
+      body: {
+        beginner:    drag
+          ? 'Air resistance pushes back against the ball, so it doesn\'t go as far or as high as it would in a vacuum. The grey dashed curve shows the no-air path for comparison — the real path falls short.'
+          : 'Air resistance is currently OFF, so the path is a perfect symmetric parabola. Turn it on to see the arc become lopsided and shorter.',
+        ap:          `Drag force F = ½ρCdA·v² always opposes velocity, so it removes energy throughout the flight. The trajectory becomes asymmetric — steeper on descent — and the range falls below the no-drag prediction R = v₀²sin(2θ)/g.`,
+        engineering: `With F_drag = ½ρCdA|v|²v̂, the equations of motion are nonlinear and coupled: a_x = −(k/m)|v|v_x, a_y = −g −(k/m)|v|v_y, k = ½ρCdA. No closed form exists; RK4 integrates it. Terminal velocity is √(2mg/ρCdA).`,
+        research:    `Quadratic drag renders the ODE non-integrable in elementary functions. The descent asymmetry arises because drag couples to instantaneous speed, which differs between ascending and descending legs at equal heights.`,
+      }[level] ?? '',
+      equations: ['F_drag = ½ρCd A v²', 'v_terminal = √(2mg/ρCdA)'],
+      level,
+      relatedConcepts: ['air resistance', 'drag', 'terminal velocity'],
+    }
+  }
+
+  if (isGravity) {
+    return {
+      headline: 'How gravity changes range',
+      body: {
+        beginner:    `Gravity is set to ${g} m/s². Weaker gravity keeps the projectile in the air longer, so it flies much farther. On the Moon (1.62) the same launch goes about six times farther than on Earth (9.81).`,
+        ap:          `Range is inversely proportional to g: R = v₀²sin(2θ)/g. At g=${g} m/s², halving gravity doubles the range. Moon vs Earth gives a ratio of 9.81/1.62 ≈ 6.1× farther on the Moon.`,
+        engineering: `Since R ∝ 1/g and flight time t = 2v₀sinθ/g ∝ 1/g in the drag-free case, reducing g scales both linearly. Current g=${g} m/s². Note: with drag, the 1/g scaling is only approximate because slower descent changes drag accumulation.`,
+        research:    `In the conservative limit the trajectory is scale-covariant under g → λg with R → R/λ. This exact inverse scaling is broken once dissipative (drag) terms enter the dynamics.`,
+      }[level] ?? '',
+      equations: ['R ∝ 1/g', 'R_moon/R_earth ≈ 6'],
+      level,
+      relatedConcepts: ['gravity', 'range', 'flight time'],
+    }
+  }
+
+  if (isHeight) {
+    return {
+      headline: 'Maximum height of the arc',
+      body: {
+        beginner:    `The projectile rises until its upward motion runs out, then falls. With a ${angle}° launch at ${speed} m/s, higher angles reach greater height but less distance.`,
+        ap:          `Max height H = v₀²sin²θ/(2g). Only the vertical velocity component v₀sinθ matters for height. At the apex the vertical velocity is zero while horizontal velocity is unchanged (no drag).`,
+        engineering: `H = (v₀sinθ)²/(2g) from energy conservation ½m(v₀sinθ)² = mgH. The apex is where v_y=0; with drag the apex is lower and reached sooner than this drag-free value.`,
+        research:    `The apex condition v_y=0 partitions the trajectory; in the drag-free case it coincides with the range midpoint by symmetry, a symmetry lost under velocity-dependent dissipation.`,
+      }[level] ?? '',
+      equations: ['H = v₀²sin²θ/(2g)'],
+      level,
+      relatedConcepts: ['max height', 'apex', 'kinematics'],
+    }
+  }
+
+  // Default / parabola
+  void isParabola
+  return {
+    headline: 'Why the path is a parabola',
+    body: {
+      beginner:    `The projectile moves at a steady sideways speed while gravity pulls it down faster and faster. Combining steady horizontal motion with speeding-up vertical fall traces out a parabola. Current range: ${range} m.`,
+      ap:          `Horizontal: x = v₀cosθ·t (constant velocity). Vertical: y = v₀sinθ·t − ½gt² (constant acceleration). Eliminating t gives y as a quadratic in x — a parabola. Launch: ${speed} m/s at ${angle}°.`,
+      engineering: `Independence of the orthogonal axes (no drag) yields x linear in t and y quadratic in t; eliminating t gives y(x) = x·tanθ − gx²/(2v₀²cos²θ), a downward parabola. Drag couples the axes and breaks the exact parabola.`,
+      research:    `The parabolic trajectory is the projection of uniformly accelerated motion onto the plane; it is exact only for uniform g and zero drag, i.e. a flat-Earth conservative field.`,
+    }[level] ?? '',
+    equations: ['x = v₀cosθ·t', 'y = v₀sinθ·t − ½gt²'],
+    level,
+    relatedConcepts: ['parabola', 'kinematics', 'projectile'],
+  }
+}
+
+// ---------- pendulum domain handler ----------
+
+function pendulumExplanation(
+  question: string,
+  context: SimulationContext,
+  level: ExpertiseLevel
+): Explanation {
+  const q = question.toLowerCase()
+  const length = f2(context.params.length as number)
+  const g      = f2(context.params.gravity as number)
+  const angle  = f2(context.params.initialAngle as number)
+  const damping = (context.params.damping as number) ?? 0
+  const period = f3((context.params.periodTheory as number) ?? 0)
+  const measured = f3(context.snapshot?.periodMeasured ?? 0)
+
+  const isMass      = q.match(/mass|weight|heavy|bob/)
+  const isPeriod    = q.match(/period|time|how long|frequency|formula/)
+  const isSmallAngle = q.match(/small angle|large angle|formula.*fail|longer than|breakdown|approximation/)
+  const isEnergy    = q.match(/energy|kinetic|potential|conserv/)
+  const isDamping   = q.match(/damp|dying|slow|decay|stop|friction/)
+  const isResonance = q.match(/resonance|driv|amplitude.*grow|natural freq/)
+
+  if (isMass) {
+    return {
+      headline: 'Why mass does not affect the period',
+      body: {
+        beginner:    `A heavier bob is pulled harder by gravity, but it also resists speeding up more — the two effects cancel exactly. So changing the mass doesn't change the period (currently about ${period} s).`,
+        ap:          `T = 2π√(L/g) has no mass term. Gravity's restoring torque ∝ m and the rotational inertia ∝ m, so mass cancels — the same reason all objects fall at the same rate. With L=${length} m and g=${g} m/s², T = ${period} s regardless of mass.`,
+        engineering: `In mL²θ̈ = −mgL sinθ, mass cancels to give θ̈ = −(g/L)sinθ. The undamped, undriven period is therefore mass-independent; mass only matters once you introduce a mass-independent damping force or drive.`,
+        research:    `Mass-independence is the pendulum expression of the weak equivalence principle: inertial and gravitational mass appear identically and cancel in the equation of motion.`,
+      }[level] ?? '',
+      equations: ['T = 2π√(L/g)', 'mass cancels'],
+      level,
+      relatedConcepts: ['period', 'mass independence', 'equivalence principle'],
+    }
+  }
+
+  if (isSmallAngle) {
+    return {
+      headline: 'When the small-angle formula breaks down',
+      body: {
+        beginner:    `The simple formula only works for small swings. At your ${angle}° release, the real period (${measured} s) runs a bit longer than the formula predicts (${period} s), because the pushback is gentler than the formula assumes.`,
+        ap:          `The formula T = 2π√(L/g) uses sinθ ≈ θ. Since sinθ < θ, the true restoring force is weaker at large angles, so the real period grows. At ${angle}° you can see measured ${measured} s vs theory ${period} s.`,
+        engineering: `The exact period is T = 4√(L/g)·K(sin(θ₀/2)) with K the complete elliptic integral. Series: T ≈ 2π√(L/g)(1 + θ₀²/16 + 11θ₀⁴/3072 + ...). At θ₀=${angle}° the leading correction already deviates measurably from the linear result.`,
+        research:    `The anharmonicity of the −sinθ potential makes the period amplitude-dependent (isochronism fails). The elliptic-integral form is exact; only the θ→0 limit recovers simple harmonic motion.`,
+      }[level] ?? '',
+      equations: ['T ≈ 2π√(L/g)(1 + θ₀²/16 + …)'],
+      level,
+      relatedConcepts: ['small-angle approximation', 'period', 'anharmonicity'],
+    }
+  }
+
+  if (isDamping || (damping > 0 && q.match(/why/))) {
+    return {
+      headline: 'Why the swing dies down',
+      body: {
+        beginner:    'Damping acts like friction or air drag, stealing a little energy each swing. The amplitude shrinks over time until the pendulum settles at the bottom.',
+        ap:          `The damping term −(b/mL²)θ̇ removes energy proportional to speed, so the amplitude decays roughly exponentially. On the θ-vs-time graph you see a shrinking envelope; total energy falls instead of staying flat.`,
+        engineering: `With b=${damping}, the linearized system θ̈ + (b/mL²)θ̇ + (g/L)θ = 0 is a damped oscillator. For light damping it is underdamped (decaying sinusoid); the phase portrait spirals inward toward the origin.`,
+        research:    `Damping breaks energy conservation; the phase-space area contracts at rate −b/mL² (the divergence of the flow), so trajectories spiral to the fixed point — a dissipative focus.`,
+      }[level] ?? '',
+      equations: ['θ̈ + (b/mL²)θ̇ + (g/L)sinθ = 0'],
+      level,
+      relatedConcepts: ['damping', 'energy loss', 'phase portrait'],
+    }
+  }
+
+  if (isResonance) {
+    return {
+      headline: 'Resonance and the natural frequency',
+      body: {
+        beginner:    'If you push the swing at just the right rhythm — its natural rhythm — the swings get bigger and bigger. Push at the wrong rate and you fight the motion.',
+        ap:          `Resonance occurs when the drive frequency matches the natural frequency f₀ = √(g/L)/(2π). With L=${length} m and g=${g} m/s², driving near f₀ pumps energy in phase with the motion, building large amplitude.`,
+        engineering: `The driven damped pendulum θ̈ + (b/mL²)θ̇ + (g/L)sinθ = (A/L)cos(ω_d t) peaks in amplitude when ω_d ≈ ω₀ = √(g/L). At resonance the phase portrait settles into a large limit cycle where drive input balances damping loss.`,
+        research:    `Resonance is the amplitude maximum of the frequency-response function; for the nonlinear pendulum it also exhibits amplitude-dependent frequency pulling and, at strong drive, period-doubling routes to chaos.`,
+      }[level] ?? '',
+      equations: ['f₀ = √(g/L)/(2π)'],
+      level,
+      relatedConcepts: ['resonance', 'natural frequency', 'driven oscillator'],
+    }
+  }
+
+  if (isEnergy) {
+    return {
+      headline: 'Energy trade-off in the swing',
+      body: {
+        beginner:    'At the bottom of the swing the pendulum moves fastest — all its energy is motion (kinetic). At the top of each swing it stops for an instant — all energy is stored as height (potential). They trade back and forth.',
+        ap:          `KE = ½mL²ω² and PE = mgL(1−cosθ) trade off so that total stays constant (without damping). The energy bars beside the scene show this exchange; the Energy-vs-Time graph's total line is flat.`,
+        engineering: `The Hamiltonian H = ½mL²ω² + mgL(1−cosθ) is conserved for the undamped, undriven pendulum. RK4 keeps the total-energy trace flat; damping or drive makes H time-dependent.`,
+        research:    `The undamped pendulum is an integrable Hamiltonian system; its closed phase-space orbits are level sets of H, which is exactly the conserved total energy.`,
+      }[level] ?? '',
+      equations: ['KE = ½mL²ω²', 'PE = mgL(1−cosθ)'],
+      level,
+      relatedConcepts: ['energy conservation', 'kinetic energy', 'potential energy'],
+    }
+  }
+
+  // Default / period
+  void isPeriod
+  return {
+    headline: 'What determines the period',
+    body: {
+      beginner:    `The pendulum's period — the time for one full swing — depends only on its length (${length} m) and gravity (${g} m/s²), not on how heavy it is or (for small swings) how far you pull it. Right now that's about ${period} s.`,
+      ap:          `T = 2π√(L/g) = ${period} s. Only length and gravity set the period for small angles. A longer pendulum or weaker gravity gives a slower swing; mass and (small) amplitude don't matter.`,
+      engineering: `From θ̈ = −(g/L)sinθ, the small-angle limit gives simple harmonic motion with ω₀ = √(g/L) and T = 2π√(L/g) = ${period} s. Large amplitude introduces an elliptic-integral correction that lengthens T.`,
+      research:    `The period is set by the curvature of the potential at the equilibrium (ω₀² = g/L) in the harmonic limit; beyond it the full nonlinear −sinθ potential makes T amplitude-dependent.`,
+    }[level] ?? '',
+    equations: ['T = 2π√(L/g)', `T = ${period} s`],
+    level,
+    relatedConcepts: ['period', 'length', 'gravity'],
+  }
+}
+
 // ---------- main service ----------
 
 export class SmartStubAIService implements AIService {
@@ -535,7 +956,8 @@ export class SmartStubAIService implements AIService {
   ): Promise<Explanation> {
     await delay(350 + Math.random() * 200)
     const fn = CONCEPT_MAP[phenomenon] ?? generalExplanation
-    return fn(context.snapshot, context.params, level)
+    const p = context.params as unknown as RotationalParams
+    return fn(context.snapshot, p, level)
   }
 
   async answerWhy(
@@ -549,10 +971,23 @@ export class SmartStubAIService implements AIService {
     if (context.simulationId === 'diffusion-osmosis') {
       return diffusionExplanation(question, context, level)
     }
+    if (context.simulationId === 'population-dynamics') {
+      return populationExplanation(question, context, level)
+    }
+    if (context.simulationId === 'enzyme-kinetics') {
+      return enzymeExplanation(question, context, level)
+    }
+    if (context.simulationId === 'projectile-motion') {
+      return projectileExplanation(question, context, level)
+    }
+    if (context.simulationId === 'pendulum') {
+      return pendulumExplanation(question, context, level)
+    }
 
+    const p = context.params as unknown as RotationalParams
     const concept = detectConcept(question)
     if (concept === 'experiment') {
-      const suggestion = experimentSuggestion(context.snapshot, context.params, level)
+      const suggestion = experimentSuggestion(context.snapshot, p, level)
       return {
         headline: suggestion.title,
         body: `${suggestion.description}\n\nHypothesis: ${suggestion.hypothesis}`,
@@ -561,7 +996,19 @@ export class SmartStubAIService implements AIService {
       }
     }
     const fn = CONCEPT_MAP[concept] ?? generalExplanation
-    return fn(context.snapshot, context.params, level)
+    return fn(context.snapshot, p, level)
+  }
+
+  // Streaming passthrough — yields the full body as one delta so panels can treat
+  // SmartStub identically to the live Gemini stream.
+  async *answerWhyStreaming(
+    question: string,
+    context: SimulationContext,
+    level: ExpertiseLevel,
+  ): AsyncGenerator<AIStreamChunk> {
+    const explanation = await this.answerWhy(question, context, level)
+    yield { delta: explanation.body, fellBack: true }
+    yield { done: true, headline: explanation.headline, source: 'stub' }
   }
 
   async detectMisconception(
@@ -629,6 +1076,7 @@ export class SmartStubAIService implements AIService {
     level: ExpertiseLevel
   ): Promise<ExperimentSuggestion> {
     await delay(280)
-    return experimentSuggestion(context.snapshot, context.params, level)
+    const p = context.params as unknown as RotationalParams
+    return experimentSuggestion(context.snapshot, p, level)
   }
 }

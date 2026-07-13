@@ -33,15 +33,16 @@ export interface DiffusionState {
 }
 
 export interface DiffusionParams {
-  particleCount: number         // total initial solute particles per side
-  solventCount: number          // total solvent particles per side
+  particleCount: number         // initial solute particles on left side
+  solventCount: number          // solvent particles per side
   temperature: number           // K
   viscosity: number             // Pa·s (η), affects diffusion coefficient
-  soluteRadius: number          // m
-  solventRadius: number         // m
+  soluteRadius: number          // world units
+  solventRadius: number         // world units
   solutePermeability: number
   solventPermeability: number
   enableCollisions: boolean     // Engineering mode particle-particle collisions
+  speedScale: number            // visual speed multiplier (0.1 – 3.0)
 }
 
 // Physical constants
@@ -55,8 +56,8 @@ export const CHAMBER_HEIGHT = 12
 export const MEMBRANE_X     = CHAMBER_WIDTH / 2
 
 export const DEFAULT_PARAMS: DiffusionParams = {
-  particleCount:       40,    // solute per side
-  solventCount:        60,    // solvent per side
+  particleCount:       6,     // solute on left side
+  solventCount:        8,     // solvent per side
   temperature:         300,   // K (≈ room temp)
   viscosity:           1e-3,  // Pa·s (water)
   soluteRadius:        0.22,
@@ -64,6 +65,7 @@ export const DEFAULT_PARAMS: DiffusionParams = {
   solutePermeability:  0.0,   // impermeable to solute by default (osmosis scenario)
   solventPermeability: 1.0,
   enableCollisions:    false,
+  speedScale:          1.0,
 }
 
 // Equilibrium: |ΔC| < threshold for EQUILIBRIUM_MIN_FRAMES consecutive frames

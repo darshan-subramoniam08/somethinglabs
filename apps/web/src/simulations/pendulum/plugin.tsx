@@ -130,6 +130,11 @@ export const PendulumPlugin: SimulationPlugin = {
     useSimulationStore.getState().reset()
   },
 
+  applyParams(params: Record<string, number | string>): void {
+    const update = usePendulumStore.getState().updateParam as (k: string, v: number | string) => void
+    for (const [k, v] of Object.entries(params)) update(k, v)
+  },
+
   exportCSV(engine: AnyEngine): void {
     const eng = engine as unknown as PendulumEngine
     const headers = 'time,theta_rad,omega,ke,pe,total\n'

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Atom, ChevronRight, Beaker, FlaskConical, Zap, GraduationCap, RotateCcw, Layers, BarChart3, PenLine, type LucideIcon } from 'lucide-react'
+import { Atom, ChevronRight, Beaker, FlaskConical, Zap, GraduationCap, RotateCcw, Layers, BarChart3, PenLine, Database, type LucideIcon } from 'lucide-react'
 import { pluginRegistry } from '@/core/simulation/PluginRegistry'
 import type { SimulationMetadata } from '@/core/simulation/SimulationPlugin'
 import { useClassroomStore } from '@/stores/classroomStore'
@@ -22,7 +22,7 @@ function StudyStrip() {
   }, [])
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8">
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-8">
       <Link to="/review" className="flex items-center gap-3 rounded-2xl border border-surface-4 bg-surface-1 p-4 hover:border-accent-cyan/40 transition-colors">
         <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-accent-cyan/10 border border-accent-cyan/25 shrink-0">
           <Layers size={18} className="text-accent-cyan" />
@@ -55,6 +55,16 @@ function StudyStrip() {
         <div className="flex-1">
           <p className="text-sm font-semibold text-text-primary">Progress</p>
           <p className="text-2xs text-text-muted">Mastery, streak & next step</p>
+        </div>
+      </Link>
+
+      <Link to="/research" className="flex items-center gap-3 rounded-2xl border border-surface-4 bg-surface-1 p-4 hover:border-accent-cyan/40 transition-colors">
+        <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-accent-cyan/10 border border-accent-cyan/25 shrink-0">
+          <Database size={18} className="text-accent-cyan" />
+        </div>
+        <div className="flex-1">
+          <p className="text-sm font-semibold text-text-primary">Research</p>
+          <p className="text-2xs text-text-muted">Explore & replicate datasets</p>
         </div>
       </Link>
     </div>

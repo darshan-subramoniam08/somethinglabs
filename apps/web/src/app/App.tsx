@@ -7,6 +7,8 @@ import { ReviewSession } from '@/platform/ReviewSession'
 import { FrqPractice } from '@/platform/FrqPractice'
 import { QuestionPractice } from '@/platform/QuestionPractice'
 import { ProgressDashboard } from '@/platform/ProgressDashboard'
+import { ResearchHub } from '@/platform/ResearchHub'
+import { DatasetDetail } from '@/platform/DatasetDetail'
 import { RotationalDynamicsPlugin } from '@/simulations/rotational-dynamics'
 import { DiffusionOsmosisPlugin } from '@/simulations/diffusion-osmosis'
 import { PopulationDynamicsPlugin } from '@/simulations/population-dynamics'
@@ -32,6 +34,8 @@ function AppRoutes() {
         <Route path="/practice" element={<QuestionPractice />} />
         <Route path="/frq" element={<FrqPractice />} />
         <Route path="/progress" element={<ProgressDashboard />} />
+        <Route path="/research" element={<ResearchHub />} />
+        <Route path="/research/:datasetId" element={<DatasetDetail />} />
       </Routes>
     </AnimatePresence>
   )

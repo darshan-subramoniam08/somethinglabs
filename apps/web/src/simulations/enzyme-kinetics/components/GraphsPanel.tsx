@@ -3,6 +3,8 @@ import { ModeGate } from '@/shared/components/scientific/ModeGate'
 import { useEnzymeStore } from '../store/enzymeStore'
 import { apparentConstants, michaelisMenten } from '../engine/EnzymeTypes'
 import { AXIS_PROPS, GRID_PROPS, TOOLTIP_STYLE } from '@/shared/graphing/chartConfig'
+import { useResearchOverlayStore } from '@/stores/researchOverlayStore'
+import { ModelOverlayChart } from '@/shared/components/scientific/ModelOverlayChart'
 
 function ChartFrame({ title, color, note, children }: { title: string; color: string; note?: string; children: React.ReactNode }) {
   return (
@@ -36,8 +38,16 @@ export function EnzymeGraphsPanel() {
     return { invS: parseFloat((1 / s).toFixed(3)), invV: parseFloat((1 / v).toFixed(3)) }
   })
 
+  // Research overlay: rate-vs-[S] data replicated against the live MM model,
+  // so RMSE updates as the user adjusts kcat / enzyme / Km.
+  const overlay = useResearchOverlayStore((s) => s.activeDataset)
+  const showOverlay = overlay?.simulationId === 'enzyme-kinetics'
+  const rateModel = (s: number) => michaelisMenten(s, vmax, km)
+
   return (
     <div className="space-y-5">
+      {showOverlay && overlay && <ModelOverlayChart dataset={overlay} model={rateModel} />}
+
       {/* v vs [S] — always visible */}
       <ChartFrame title="Reaction rate v vs [S]" color="#34d399" note={`Vmax=${vmax.toFixed(2)}`}>
         <ResponsiveContainer width="100%" height={130}>

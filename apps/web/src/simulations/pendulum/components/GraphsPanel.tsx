@@ -2,6 +2,8 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { ModeGate } from '@/shared/components/scientific/ModeGate'
 import { usePendulumStore } from '../store/pendulumStore'
 import { AXIS_PROPS, GRID_PROPS, TOOLTIP_STYLE } from '@/shared/graphing/chartConfig'
+import { useResearchOverlayStore } from '@/stores/researchOverlayStore'
+import { ModelOverlayChart } from '@/shared/components/scientific/ModelOverlayChart'
 
 function ChartFrame({ title, color, children }: { title: string; color: string; children: React.ReactNode }) {
   return (
@@ -25,10 +27,19 @@ function Empty() {
 
 export function PendulumGraphsPanel() {
   const history = usePendulumStore((s) => s.physicsState?.history) ?? []
+  const params = usePendulumStore((s) => s.params)
   const degHistory = history.map((r) => ({ ...r, thetaDeg: parseFloat(((r.theta * 180) / Math.PI).toFixed(2)) }))
+
+  // Research overlay: period-vs-length data replicated against T = 2π√(L/g),
+  // using the live gravity so RMSE updates as the user adjusts it.
+  const overlay = useResearchOverlayStore((s) => s.activeDataset)
+  const showOverlay = overlay?.simulationId === 'pendulum'
+  const periodModel = (length: number) => 2 * Math.PI * Math.sqrt(length / params.gravity)
 
   return (
     <div className="space-y-5">
+      {showOverlay && overlay && <ModelOverlayChart dataset={overlay} model={periodModel} />}
+
       {/* θ vs time — always */}
       <ChartFrame title="Angle θ vs Time" color="#f59e0b">
         {degHistory.length < 2 ? <Empty /> : (

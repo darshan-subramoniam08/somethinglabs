@@ -105,6 +105,10 @@ export interface SimulationPlugin {
   reset(engine: AnyEngine): void
   exportCSV(engine: AnyEngine): void
 
+  // Optional: apply a set of parameter values to the simulation's own store
+  // (used by presets and by "Replicate This Study" dataset loading)
+  applyParams?(params: Record<string, number | string>): void
+
   // Optional: snapshot of key scalar values for the timeline scrubber (called at ~10 Hz)
   getTimelineSnapshot?(engine: AnyEngine): Record<string, number>
 

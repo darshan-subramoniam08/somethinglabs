@@ -1,17 +1,36 @@
-import { useParams, useNavigate } from 'react-router-dom'
+import { useEffect } from 'react'
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Atom, ArrowLeft } from 'lucide-react'
 import { pluginRegistry } from '@/core/simulation/PluginRegistry'
 import { SimulationRuntime } from '@/core/simulation/SimulationRuntime'
 import { ErrorBoundary } from '@/shared/components/ErrorBoundary'
+import { datasetById } from '@/content/research'
+import { useResearchOverlayStore } from '@/stores/researchOverlayStore'
 
 export function SimulationShell() {
   const { simulationId } = useParams<{ simulationId: string }>()
+  const [searchParams] = useSearchParams()
   const navigate = useNavigate()
 
   const plugin = simulationId && pluginRegistry.has(simulationId)
     ? pluginRegistry.get(simulationId)
     : null
+
+  // "Replicate This Study": when a ?dataset= param targets this simulation, load
+  // its suggested params into the sim's store and expose the dataset for overlay.
+  const datasetId = searchParams.get('dataset')
+  useEffect(() => {
+    const setOverlay = useResearchOverlayStore.getState().setActiveDataset
+    const ds = datasetId ? datasetById(datasetId) : undefined
+    if (ds && plugin && ds.simulationId === plugin.id) {
+      setOverlay(ds)
+      if (ds.suggestedParams) plugin.applyParams?.(ds.suggestedParams)
+    } else {
+      setOverlay(null)
+    }
+    return () => setOverlay(null)
+  }, [datasetId, plugin])
 
   if (!plugin) {
     return (

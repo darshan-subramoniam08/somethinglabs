@@ -209,3 +209,91 @@ async def chat_stream(req: ChatRequest):
                 yield f"data: {json.dumps({'error': str(e)})}\n\n"
 
     return StreamingResponse(_generate(), media_type="text/event-stream")
+
+
+# ---------- FRQ grading ----------
+class GradeFrqRequest(BaseModel):
+    prompt: str
+    rubricPoints: list[str]
+    studentResponse: str
+
+
+class GradeFrqResponse(BaseModel):
+    score: float
+    matchedPoints: list[str] = []
+    missedPoints: list[str] = []
+    feedback: str = ""
+    source: str = "gemini"
+
+
+def _extract_list(text: str, label: str) -> list[str]:
+    for line in text.split("\n"):
+        if line.strip().startswith(label):
+            return [p.strip() for p in line.split(label, 1)[1].strip().strip("[]").split(",") if p.strip()]
+    return []
+
+
+def _extract_field(text: str, label: str) -> str:
+    for line in text.split("\n"):
+        if line.strip().startswith(label):
+            return line.split(label, 1)[1].strip()
+    return ""
+
+
+@router.post("/grade-frq", response_model=GradeFrqResponse)
+async def grade_frq(req: GradeFrqRequest) -> GradeFrqResponse:
+    if not _check_rate_limit("grade"):
+        return GradeFrqResponse(score=0, matchedPoints=[], missedPoints=req.rubricPoints,
+                                feedback="Too many grading requests — please wait a moment and try again.", source="stub")
+
+    api_key = os.getenv("GEMINI_API_KEY", "")
+    if not api_key:
+        return GradeFrqResponse(score=0, matchedPoints=[], missedPoints=req.rubricPoints,
+                                feedback="AI grading unavailable offline.", source="stub")
+
+    rubric_block = "\n".join(f"- {p}" for p in req.rubricPoints)
+    grading_prompt = f"""You are an AP exam reader grading a free-response answer.
+
+QUESTION:
+{req.prompt}
+
+RUBRIC POINTS (credit each one clearly addressed, any wording):
+{rubric_block}
+
+STUDENT RESPONSE:
+{req.studentResponse}
+
+Grade strictly but fairly, crediting correct content even if phrased differently, never crediting vague or incorrect statements. Respond in this exact format:
+
+MATCHED: [comma-separated rubric points addressed, quoted exactly from the list above]
+MISSED: [comma-separated rubric points not addressed, quoted exactly from the list above]
+FEEDBACK: [2-3 sentences of specific, actionable feedback]
+"""
+    try:
+        from google import genai
+        from google.genai import types
+
+        client = genai.Client(api_key=api_key)
+        response = _call_gemini_with_backoff(lambda: client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=grading_prompt,
+            config=types.GenerateContentConfig(
+                max_output_tokens=400,
+                temperature=0.3,
+                thinking_config=types.ThinkingConfig(thinking_budget=0),
+            ),
+        ))
+        text = (response.text or "").strip()
+        matched = _extract_list(text, "MATCHED:")
+        missed = _extract_list(text, "MISSED:")
+        feedback = _extract_field(text, "FEEDBACK:")
+        # Only credit matched points that are genuine rubric entries.
+        valid_matched = [m for m in matched if any(m[:20].lower() in rp.lower() or rp.lower() in m.lower() for rp in req.rubricPoints)]
+        score = len(valid_matched) / max(1, len(req.rubricPoints))
+        return GradeFrqResponse(score=score, matchedPoints=matched, missedPoints=missed, feedback=feedback, source="gemini")
+    except Exception as e:  # noqa: BLE001
+        if _is_rate_limit(e):
+            return GradeFrqResponse(score=0, matchedPoints=[], missedPoints=req.rubricPoints,
+                                    feedback="Gemini rate limit reached — please wait a moment and try again.", source="stub")
+        return GradeFrqResponse(score=0, matchedPoints=[], missedPoints=req.rubricPoints,
+                                feedback=f"Grading failed: {str(e)}", source="stub")

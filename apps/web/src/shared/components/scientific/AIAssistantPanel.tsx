@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
+import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Send, Sparkles, ChevronDown, RefreshCw, Zap } from 'lucide-react'
+import { Send, Sparkles, ChevronDown, RefreshCw, Zap, GraduationCap } from 'lucide-react'
+import { questionsForSimulation } from '@/content'
 import { useAI } from '@/shared/ai/AIContext'
 import type { AISource } from '@/shared/ai/AIService'
 import { useEducationalStore } from '@/stores/educationalStore'
@@ -366,6 +368,18 @@ export function AIAssistantPanel({ context, chips }: AIAssistantPanelProps) {
           )}
         </div>
       </div>
+
+      {/* Test Your Knowledge — links to this simulation's tagged questions */}
+      {questionsForSimulation(context.simulationId).length > 0 && (
+        <Link
+          to={`/practice?sim=${context.simulationId}`}
+          className="flex items-center gap-2 rounded-lg border border-accent-violet/25 bg-accent-violet/8 px-3 py-2 hover:bg-accent-violet/14 transition-colors"
+        >
+          <GraduationCap size={13} className="text-accent-violet shrink-0" />
+          <span className="text-2xs font-semibold text-accent-violet">Test your knowledge</span>
+          <span className="text-2xs text-text-muted ml-auto">{questionsForSimulation(context.simulationId).length} questions →</span>
+        </Link>
+      )}
 
       {/* Misconception alert */}
       <AnimatePresence>

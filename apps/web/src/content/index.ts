@@ -71,4 +71,26 @@ export function frqsForUnit(apUnit: string): FrqPrompt[] {
   return ALL_FRQS.filter((f) => f.apUnit === apUnit)
 }
 
+export function questionsForSimulation(simulationId: string): BankQuestion[] {
+  return ALL_QUESTIONS.filter((q) => q.simulationId === simulationId)
+}
+export function frqsForSimulation(simulationId: string): FrqPrompt[] {
+  return ALL_FRQS.filter((f) => f.simulationId === simulationId)
+}
+export function flashcardById(id: string): BankFlashcard | undefined {
+  return ALL_FLASHCARDS.find((c) => c.id === id)
+}
+
+// AP unit → human label (for dashboards / practice headers)
+export const UNIT_LABELS: Record<string, string> = {
+  'physics-unit-1': 'Kinematics (Projectile Motion)',
+  'physics-unit-6': 'Simple Harmonic Motion',
+  'physics-unit-7': 'Torque & Rotational Motion',
+  'bio-unit-2': 'Cell Transport',
+  'bio-unit-3': 'Cellular Energetics (Enzymes)',
+  'bio-unit-8': 'Ecology (Populations)',
+}
+
+export const ALL_UNITS = Object.keys(UNIT_SIMULATION)
+
 export type { BankQuestion, BankFlashcard, FrqPrompt } from './types'

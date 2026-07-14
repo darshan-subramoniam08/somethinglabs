@@ -3,6 +3,10 @@ import { AnimatePresence } from 'framer-motion'
 import { Providers } from './Providers'
 import { Homepage } from '@/platform/Homepage'
 import { SimulationShell } from '@/platform/SimulationShell'
+import { ReviewSession } from '@/platform/ReviewSession'
+import { FrqPractice } from '@/platform/FrqPractice'
+import { QuestionPractice } from '@/platform/QuestionPractice'
+import { ProgressDashboard } from '@/platform/ProgressDashboard'
 import { RotationalDynamicsPlugin } from '@/simulations/rotational-dynamics'
 import { DiffusionOsmosisPlugin } from '@/simulations/diffusion-osmosis'
 import { PopulationDynamicsPlugin } from '@/simulations/population-dynamics'
@@ -24,6 +28,10 @@ function AppRoutes() {
       <Routes>
         <Route path="/" element={<Homepage />} />
         <Route path="/sim/:simulationId" element={<SimulationShell />} />
+        <Route path="/review" element={<ReviewSession />} />
+        <Route path="/practice" element={<QuestionPractice />} />
+        <Route path="/frq" element={<FrqPractice />} />
+        <Route path="/progress" element={<ProgressDashboard />} />
       </Routes>
     </AnimatePresence>
   )

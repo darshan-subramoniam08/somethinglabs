@@ -1,5 +1,6 @@
 import { supabase, isSupabaseConfigured } from './client'
 import { useIdentityStore } from '@/stores/identityStore'
+import { sm2, nextReviewDate, DEFAULT_SM2, type SM2State } from '@/shared/spacedRepetition/sm2'
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -162,54 +163,58 @@ export async function getMasteryByUnit(): Promise<
 
 // ── flashcards (SM-2) ────────────────────────────────────────────────────────
 
-// quality: 0 = forgot, 1 = recalled with effort, 2 = easy.
-export async function recordFlashcardReview(cardId: string, quality: 0 | 1 | 2): Promise<void> {
+// quality: 0 = forgot ("Again"), 1 = recalled with effort ("Good"), 2 = easy.
+// Returns the resulting review interval in days (computed even when offline, so
+// the review UI can summarise scheduling regardless of persistence).
+export async function recordFlashcardReview(cardId: string, quality: 0 | 1 | 2): Promise<number> {
   const userId = canPersist()
-  if (!userId) return
-  try {
-    const { data: prev } = await supabase!
-      .from('flashcard_progress')
-      .select('ease_factor, interval_days, repetitions')
-      .eq('user_id', userId)
-      .eq('card_id', cardId)
-      .maybeSingle()
 
-    let ease = prev?.ease_factor ?? 2.5
-    let interval = prev?.interval_days ?? 0
-    let reps = prev?.repetitions ?? 0
-
-    if (quality === 0) {
-      // Forgot → relearn tomorrow, nudge ease down.
-      reps = 0
-      interval = 1
-      ease = Math.max(1.3, ease - 0.2)
-    } else {
-      reps += 1
-      if (reps === 1) interval = 1
-      else if (reps === 2) interval = 6
-      else interval = Math.round(interval * ease)
-      if (quality === 2) ease += 0.15   // easy → schedule further out next time
+  // Load prior SM-2 state when we can persist; otherwise start from defaults.
+  let prior: SM2State = { ...DEFAULT_SM2 }
+  if (userId) {
+    try {
+      const { data: prev } = await supabase!
+        .from('flashcard_progress')
+        .select('ease_factor, interval_days, repetitions')
+        .eq('user_id', userId)
+        .eq('card_id', cardId)
+        .maybeSingle()
+      if (prev) {
+        prior = {
+          easeFactor: prev.ease_factor ?? DEFAULT_SM2.easeFactor,
+          intervalDays: prev.interval_days ?? DEFAULT_SM2.intervalDays,
+          repetitions: prev.repetitions ?? DEFAULT_SM2.repetitions,
+        }
+      }
+    } catch (err) {
+      console.warn('recordFlashcardReview (load prior) failed:', err)
     }
-
-    const next = new Date(Date.now() + interval * 86400000)
-
-    await supabase!.from('flashcard_progress').upsert(
-      {
-        user_id: userId,
-        card_id: cardId,
-        ease_factor: ease,
-        interval_days: interval,
-        repetitions: reps,
-        next_review_date: isoDate(next),
-        last_reviewed_at: new Date().toISOString(),
-      },
-      { onConflict: 'user_id,card_id' },
-    )
-    await updateDailyActivity({ flashcardsReviewed: 1 })
-    await updateStreak()
-  } catch (err) {
-    console.warn('recordFlashcardReview failed:', err)
   }
+
+  const next = sm2(prior, quality)
+
+  if (userId) {
+    try {
+      await supabase!.from('flashcard_progress').upsert(
+        {
+          user_id: userId,
+          card_id: cardId,
+          ease_factor: next.easeFactor,
+          interval_days: next.intervalDays,
+          repetitions: next.repetitions,
+          next_review_date: nextReviewDate(next.intervalDays),
+          last_reviewed_at: new Date().toISOString(),
+        },
+        { onConflict: 'user_id,card_id' },
+      )
+      await updateDailyActivity({ flashcardsReviewed: 1 })
+      await updateStreak()
+    } catch (err) {
+      console.warn('recordFlashcardReview (persist) failed:', err)
+    }
+  }
+
+  return next.intervalDays
 }
 
 export async function getDueFlashcards(limit = 50): Promise<string[]> {

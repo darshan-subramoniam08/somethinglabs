@@ -2,6 +2,7 @@ import type { BankQuestion, BankFlashcard, FrqPrompt } from './types'
 
 // Questions
 import { PHYSICS_UNIT_1_QUESTIONS } from './questions/physics-unit-1-kinematics'
+import { PHYSICS_UNIT_2_QUESTIONS } from './questions/physics-unit-2-dynamics'
 import { PHYSICS_UNIT_6_QUESTIONS } from './questions/physics-unit-6-shm'
 import { PHYSICS_UNIT_7_QUESTIONS } from './questions/physics-unit-7-rotation'
 import { BIO_UNIT_2_QUESTIONS } from './questions/bio-unit-2-cell-transport'
@@ -10,6 +11,7 @@ import { BIO_UNIT_8_QUESTIONS } from './questions/bio-unit-8-ecology'
 
 // Flashcards
 import { PHYSICS_UNIT_1_FLASHCARDS } from './flashcards/physics-unit-1-kinematics'
+import { PHYSICS_UNIT_2_FLASHCARDS } from './flashcards/physics-unit-2-dynamics'
 import { PHYSICS_UNIT_6_FLASHCARDS } from './flashcards/physics-unit-6-shm'
 import { PHYSICS_UNIT_7_FLASHCARDS } from './flashcards/physics-unit-7-rotation'
 import { BIO_UNIT_2_FLASHCARDS } from './flashcards/bio-unit-2-cell-transport'
@@ -18,6 +20,7 @@ import { BIO_UNIT_8_FLASHCARDS } from './flashcards/bio-unit-8-ecology'
 
 // FRQs
 import { PHYSICS_UNIT_1_FRQS } from './frq/physics-unit-1-kinematics'
+import { PHYSICS_UNIT_2_FRQS } from './frq/physics-unit-2-dynamics'
 import { PHYSICS_UNIT_6_FRQS } from './frq/physics-unit-6-shm'
 import { PHYSICS_UNIT_7_FRQS } from './frq/physics-unit-7-rotation'
 import { BIO_UNIT_2_FRQS } from './frq/bio-unit-2-cell-transport'
@@ -26,6 +29,7 @@ import { BIO_UNIT_8_FRQS } from './frq/bio-unit-8-ecology'
 
 export const ALL_QUESTIONS: BankQuestion[] = [
   ...PHYSICS_UNIT_1_QUESTIONS,
+  ...PHYSICS_UNIT_2_QUESTIONS,
   ...PHYSICS_UNIT_6_QUESTIONS,
   ...PHYSICS_UNIT_7_QUESTIONS,
   ...BIO_UNIT_2_QUESTIONS,
@@ -35,6 +39,7 @@ export const ALL_QUESTIONS: BankQuestion[] = [
 
 export const ALL_FLASHCARDS: BankFlashcard[] = [
   ...PHYSICS_UNIT_1_FLASHCARDS,
+  ...PHYSICS_UNIT_2_FLASHCARDS,
   ...PHYSICS_UNIT_6_FLASHCARDS,
   ...PHYSICS_UNIT_7_FLASHCARDS,
   ...BIO_UNIT_2_FLASHCARDS,
@@ -44,6 +49,7 @@ export const ALL_FLASHCARDS: BankFlashcard[] = [
 
 export const ALL_FRQS: FrqPrompt[] = [
   ...PHYSICS_UNIT_1_FRQS,
+  ...PHYSICS_UNIT_2_FRQS,
   ...PHYSICS_UNIT_6_FRQS,
   ...PHYSICS_UNIT_7_FRQS,
   ...BIO_UNIT_2_FRQS,
@@ -54,6 +60,7 @@ export const ALL_FRQS: FrqPrompt[] = [
 // AP unit → simulation id mapping (for cross-referencing progress by unit)
 export const UNIT_SIMULATION: Record<string, string> = {
   'physics-unit-1': 'projectile-motion',
+  'physics-unit-2': 'dynamics',
   'physics-unit-6': 'pendulum',
   'physics-unit-7': 'rotational-dynamics',
   'bio-unit-2': 'diffusion-osmosis',
@@ -84,6 +91,7 @@ export function flashcardById(id: string): BankFlashcard | undefined {
 // AP unit → human label (for dashboards / practice headers)
 export const UNIT_LABELS: Record<string, string> = {
   'physics-unit-1': 'Kinematics (Projectile Motion)',
+  'physics-unit-2': 'Dynamics (Newton\'s Laws)',
   'physics-unit-6': 'Simple Harmonic Motion',
   'physics-unit-7': 'Torque & Rotational Motion',
   'bio-unit-2': 'Cell Transport',

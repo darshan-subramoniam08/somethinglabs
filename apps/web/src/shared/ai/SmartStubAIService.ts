@@ -946,6 +946,106 @@ function pendulumExplanation(
   }
 }
 
+// ---------- dynamics (Newton's laws) domain handler ----------
+
+function dynamicsExplanation(
+  question: string,
+  context: SimulationContext,
+  level: ExpertiseLevel
+): Explanation {
+  const q = question.toLowerCase()
+  const mass    = f2(context.params.mass as number)
+  const force   = f2(context.params.appliedForce as number)
+  const muS     = f2(context.params.muStatic as number)
+  const muK     = f2(context.params.muKinetic as number)
+  const incline = f2(context.params.inclineAngle as number)
+  const a       = f2(context.snapshot?.acceleration ?? 0)
+  const net     = f2(context.snapshot?.netForce ?? 0)
+  const scenario = (context.params.scenario as string) ?? 'block'
+  const mode    = (context.params.frictionMode as string) ?? 'none'
+
+  const isAtwood   = scenario === 'atwood' || q.match(/atwood|pulley|two mass|connected/)
+  const isFriction = q.match(/friction|static|kinetic|slide|slip|move|stuck/)
+  const isFBD      = q.match(/free.?body|fbd|diagram|force vector|read.*force|arrow/)
+  const isSecondLaw = q.match(/second law|f ?= ?ma|double.*mass|acceleration.*mass/)
+  const isIncline  = q.match(/incline|ramp|slope|angle/)
+
+  if (isAtwood) {
+    return {
+      headline: 'The Atwood machine',
+      body: {
+        beginner:    'Two weights hang over a pulley connected by a string. The heavier one pulls the lighter one up. Because they share the string, they move together — the extra weight of the heavier side drives the whole system.',
+        ap:          'Writing Newton\'s second law for each mass and eliminating the tension gives a = (m₂−m₁)g/(m₁+m₂). The acceleration is always less than g because both masses must be accelerated, and the tension is T = 2m₁m₂g/(m₁+m₂).',
+        engineering: 'For the two blocks: T − m₁g = m₁a and m₂g − T = m₂a. Adding eliminates T → (m₂−m₁)g = (m₁+m₂)a, so a = (m₂−m₁)g/(m₁+m₂), T = 2m₁m₂g/(m₁+m₂). Equal masses give a = 0 (equilibrium). The simulation\'s numerical a matches this analytical value.',
+        research:    'The Atwood machine is a classic constrained two-body system; the string constraint couples the accelerations (equal magnitude, opposite sign), reducing two second-order ODEs to one with a = (m₂−m₁)g/(m₁+m₂).',
+      }[level] ?? '',
+      equations: ['a = (m₂−m₁)g/(m₁+m₂)', 'T = 2m₁m₂g/(m₁+m₂)'],
+      level,
+      relatedConcepts: ['Newton\'s second law', 'tension', 'connected objects'],
+    }
+  }
+
+  if (isFriction) {
+    return {
+      headline: mode === 'static' ? 'Why the block isn\'t moving' : mode === 'kinetic' ? 'Why the block is sliding' : 'Static vs. kinetic friction',
+      body: {
+        beginner:    'Friction resists sliding. A block stays put until you push hard enough to overcome it; once it\'s moving, friction still pushes back but usually a little less, so it keeps sliding more easily than it started.',
+        ap:          `Static friction adjusts up to a maximum of μₛN to keep the block still; the block only moves once the applied drive exceeds μₛN (here μₛ = ${muS}). Once sliding, kinetic friction μₖN opposes the velocity (μₖ = ${muK}). Because μₖ < μₛ, the resisting force drops the instant it breaks free.`,
+        engineering: `Static friction is a constraint force bounded by μₛN (μₛ = ${muS}); kinetic friction is μₖN opposing velocity (μₖ = ${muK}). The inequality μₖ < μₛ produces stick-slip and a discontinuous drop in friction at the onset of motion. Current mode: ${mode}.`,
+        research:    'The Coulomb friction model is set-valued at zero velocity (static friction ∈ [−μₛN, μₛN]) and single-valued for sliding (−μₖN·sign(v)), making the equation of motion a differential inclusion rather than a smooth ODE.',
+      }[level] ?? '',
+      equations: ['f_s ≤ μₛN', 'f_k = μₖN', 'μₖ < μₛ'],
+      level,
+      relatedConcepts: ['friction', 'normal force', 'Newton\'s laws'],
+    }
+  }
+
+  if (isFBD) {
+    return {
+      headline: 'Reading the free-body diagram',
+      body: {
+        beginner:    'Each arrow is a force on the block: weight pulls down, the normal force pushes up from the surface, your applied force pushes the way you set it, and friction opposes sliding. The violet "net force" arrow is all of them added together — it points the way the block accelerates.',
+        ap:          `A free-body diagram shows every force as a vector: weight (mg, down), normal (perpendicular to the surface), applied force, and friction (along the surface, opposing motion). Their vector sum is the net force (${net} N here), and a = F_net/m gives the acceleration (${a} m/s²).`,
+        engineering: 'The FBD isolates the body and represents each interaction as a vector. Summing components along and perpendicular to the surface: perpendicular gives the normal force (N = mg cosθ − F sin(φ−θ)); parallel gives the net driving force that, minus friction, equals ma.',
+        research:    'The free-body diagram is the graphical statement of the momentum principle for a single body: ΣF = dp/dt. Correct axis choice (along/perpendicular to constraints) decouples the equations.',
+      }[level] ?? '',
+      equations: ['ΣF = ma', 'toggle each arrow to isolate a force'],
+      level,
+      relatedConcepts: ['free-body diagram', 'net force', 'Newton\'s second law'],
+    }
+  }
+
+  if (isIncline) {
+    return {
+      headline: 'Forces on an incline',
+      body: {
+        beginner:    `On a ramp, gravity still points straight down, but only part of it pulls the block down the slope. The steeper the ramp, the bigger that part, so the block accelerates more.`,
+        ap:          `On an incline of angle θ = ${incline}°, split gravity into components: mg sinθ down the slope and mg cosθ into the surface. The normal force balances the perpendicular part (N = mg cosθ), and mg sinθ (minus friction) drives the motion.`,
+        engineering: `Choosing axes along and perpendicular to the incline (θ = ${incline}°): perpendicular balance gives N = mg cosθ − F sin(φ−θ); parallel gives ma = F cos(φ−θ) − mg sinθ − f. This axis choice diagonalizes the constraint.`,
+        research:    'The incline problem is the canonical demonstration of choosing a coordinate basis aligned with the constraint surface so the normal force does no work and drops out of the tangential equation.',
+      }[level] ?? '',
+      equations: ['N = mg cosθ', 'F_∥ = mg sinθ'],
+      level,
+      relatedConcepts: ['incline', 'components', 'normal force'],
+    }
+  }
+
+  // Default / second law
+  void isSecondLaw
+  return {
+    headline: 'Newton\'s second law: F = ma',
+    body: {
+      beginner:    `The block speeds up because of a net force. With ${force} N pushing a ${mass} kg block, the acceleration is a = F/m = ${a} m/s². Double the mass and the same force gives half the acceleration.`,
+      ap:          `Newton's second law: a = F_net/m. The net force here is ${net} N on ${mass} kg, giving a = ${a} m/s². Acceleration is proportional to net force and inversely proportional to mass — the velocity-vs-time slope equals a.`,
+      engineering: `a = F_net/m with F_net the vector sum of all forces. On a frictionless flat surface, only the horizontal applied component contributes; adding friction or an incline changes F_net but the law is unchanged. Current: F_net = ${net} N, m = ${mass} kg → a = ${a} m/s².`,
+      research:    'ΣF = ma is the second axiom of Newtonian mechanics for constant mass; more generally ΣF = dp/dt. It is the linear-momentum balance that, with a force law, closes the equations of motion.',
+    }[level] ?? '',
+    equations: ['a = F_net / m', `a = ${a} m/s²`],
+    level,
+    relatedConcepts: ['Newton\'s second law', 'net force', 'mass'],
+  }
+}
+
 // ---------- main service ----------
 
 export class SmartStubAIService implements AIService {
@@ -982,6 +1082,9 @@ export class SmartStubAIService implements AIService {
     }
     if (context.simulationId === 'pendulum') {
       return pendulumExplanation(question, context, level)
+    }
+    if (context.simulationId === 'dynamics') {
+      return dynamicsExplanation(question, context, level)
     }
 
     const p = context.params as unknown as RotationalParams

@@ -1,0 +1,5 @@
+export { DynamicsPlugin } from './plugin'
+export { DynamicsEngine } from './engine/DynamicsEngine'
+export { useDynamicsStore } from './store/dynamicsStore'
+export type { DynamicsState, DynamicsParams } from './engine/DynamicsTypes'
+export { DEFAULT_PARAMS } from './engine/DynamicsTypes'

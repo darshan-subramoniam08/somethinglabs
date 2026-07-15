@@ -15,6 +15,7 @@ import { PopulationDynamicsPlugin } from '@/simulations/population-dynamics'
 import { EnzymeKineticsPlugin } from '@/simulations/enzyme-kinetics'
 import { ProjectileMotionPlugin } from '@/simulations/projectile-motion'
 import { PendulumPlugin } from '@/simulations/pendulum'
+import { DynamicsPlugin } from '@/simulations/dynamics'
 import { pluginRegistry } from '@/core/simulation/PluginRegistry'
 
 pluginRegistry.register(RotationalDynamicsPlugin)
@@ -23,6 +24,7 @@ pluginRegistry.register(PopulationDynamicsPlugin)
 pluginRegistry.register(EnzymeKineticsPlugin)
 pluginRegistry.register(ProjectileMotionPlugin)
 pluginRegistry.register(PendulumPlugin)
+pluginRegistry.register(DynamicsPlugin)
 
 function AppRoutes() {
   return (

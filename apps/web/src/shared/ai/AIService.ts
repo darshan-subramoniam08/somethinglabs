@@ -8,6 +8,9 @@ import type {
 
 export type AISource = 'gemini' | 'gemini-cached' | 'stub' | 'offline'
 
+// Why the service fell back to the offline SmartStub tutor.
+export type FallbackReason = 'backend_unreachable' | 'no_api_key' | 'rate_limited' | 'offline'
+
 // A single chunk yielded by the streaming generator.
 export interface AIStreamChunk {
   delta?: string
@@ -15,6 +18,7 @@ export interface AIStreamChunk {
   headline?: string
   source?: string
   fellBack?: boolean
+  reason?: FallbackReason
 }
 
 // The contract every AI backend must satisfy.

@@ -1,5 +1,5 @@
 import type { SimulationContext, ExpertiseLevel, Explanation } from '@/types/ai'
-import type { AIService, AIStreamChunk } from './AIService'
+import type { AIService, AIStreamChunk, FallbackReason } from './AIService'
 import { SmartStubAIService } from './SmartStubAIService'
 
 const stub = new SmartStubAIService()
@@ -85,11 +85,21 @@ export class GeminiAIService implements AIService {
         }
       }
       if (!receivedAny) throw new Error('empty stream')
-    } catch {
+    } catch (err) {
+      // Classify why we fell back, so the UI can show a specific, diagnosable note.
+      const e = err as Error
+      let reason: FallbackReason = 'offline'
+      if (e.name === 'TypeError' || e.name === 'AbortError' || e.message === 'stream failed') {
+        reason = 'backend_unreachable'   // fetch rejected / timed out / non-200 — server not reachable
+      } else if (e.message === 'no_api_key') {
+        reason = 'no_api_key'
+      } else if (e.message === 'rate_limited') {
+        reason = 'rate_limited'
+      }
       // Fall back to SmartStub — yield the whole body as one delta so the UI displays it identically.
       const fallback = await stub.answerWhy(question, context, level)
-      yield { delta: fallback.body, fellBack: true }
-      yield { done: true, headline: fallback.headline, source: 'stub' }
+      yield { delta: fallback.body, fellBack: true, reason }
+      yield { done: true, headline: fallback.headline, source: 'stub', reason }
     }
   }
 

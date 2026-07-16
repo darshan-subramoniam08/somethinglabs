@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Send, Sparkles, ChevronDown, RefreshCw, Zap, GraduationCap } from 'lucide-react'
 import { questionsForSimulation } from '@/content'
 import { useAI } from '@/shared/ai/AIContext'
-import type { AISource } from '@/shared/ai/AIService'
+import type { AISource, FallbackReason } from '@/shared/ai/AIService'
 import { useEducationalStore } from '@/stores/educationalStore'
 import type { ConversationEntry } from '@/stores/educationalStore'
 import { useHighlightStore } from '@/stores/highlightStore'
@@ -243,7 +243,7 @@ export function AIAssistantPanel({ context, chips }: AIAssistantPanelProps) {
 
   const [inputValue, setInputValue]     = useState('')
   const [isAsking, setIsAsking]         = useState(false)
-  const [showOfflineNote, setShowOfflineNote] = useState(false)
+  const [offlineReason, setOfflineReason] = useState<FallbackReason | null>(null)
   const scrollRef  = useRef<HTMLDivElement>(null)
   const abortedRef = useRef(false)
 
@@ -276,6 +276,7 @@ export function AIAssistantPanel({ context, chips }: AIAssistantPanelProps) {
           let headline    = ''
           let source: AISource = 'gemini'
           let fellBack    = false
+          let reason: FallbackReason | null = null
           try {
             for await (const chunk of ai.answerWhyStreaming!(question, context, context.mode)) {
               if (abortedRef.current) return
@@ -283,7 +284,7 @@ export function AIAssistantPanel({ context, chips }: AIAssistantPanelProps) {
                 accumulated += chunk.delta
                 appendStreamingBody(id, chunk.delta)
               }
-              if (chunk.fellBack) fellBack = true
+              if (chunk.fellBack) { fellBack = true; if (chunk.reason) reason = chunk.reason }
               if (chunk.done) {
                 headline = chunk.headline || accumulated.split('. ')[0] || 'Response'
                 if (fellBack || chunk.source === 'stub') source = 'offline'
@@ -291,7 +292,8 @@ export function AIAssistantPanel({ context, chips }: AIAssistantPanelProps) {
                 else source = 'gemini'
               }
             }
-            if (fellBack) setShowOfflineNote(true)
+            if (fellBack) setOfflineReason(reason ?? 'offline')
+            else setOfflineReason(null)
             updateConversation(id, {
               response: { headline: headline || 'Response', body: accumulated, level: context.mode },
               isLoading: false,
@@ -386,15 +388,26 @@ export function AIAssistantPanel({ context, chips }: AIAssistantPanelProps) {
         <MisconceptionAlert />
       </AnimatePresence>
 
-      {/* Offline fallback note */}
-      {showOfflineNote && (
-        <div className="flex items-start justify-between gap-2 rounded-lg border border-accent-amber/30 bg-accent-amber/8 px-2.5 py-1.5">
-          <p className="text-2xs text-accent-amber leading-snug">
-            Connected in offline mode — responses are pattern-based, not live AI.
+      {/* Offline fallback note — message depends on WHY we fell back */}
+      {offlineReason && (
+        <div className={cn(
+          'flex items-start justify-between gap-2 rounded-lg border px-2.5 py-1.5',
+          offlineReason === 'backend_unreachable'
+            ? 'border-red-500/30 bg-red-500/8'
+            : 'border-accent-amber/30 bg-accent-amber/8',
+        )}>
+          <p className={cn('text-2xs leading-snug', offlineReason === 'backend_unreachable' ? 'text-red-400' : 'text-accent-amber')}>
+            {offlineReason === 'backend_unreachable'
+              ? "Can't reach the AI backend — is it running? Using the offline tutor. (Start it with pnpm dev.)"
+              : offlineReason === 'no_api_key'
+              ? 'No AI key configured on the server — using the offline tutor.'
+              : offlineReason === 'rate_limited'
+              ? 'AI rate limit reached — using the offline tutor for now.'
+              : 'Connected in offline mode — responses are pattern-based, not live AI.'}
           </p>
           <button
-            onClick={() => setShowOfflineNote(false)}
-            className="text-2xs text-text-muted hover:text-text-secondary leading-none"
+            onClick={() => setOfflineReason(null)}
+            className="text-2xs text-text-muted hover:text-text-secondary leading-none shrink-0"
             title="Dismiss"
           >
             ×

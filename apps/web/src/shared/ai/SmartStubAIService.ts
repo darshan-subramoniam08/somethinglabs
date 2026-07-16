@@ -1110,8 +1110,8 @@ export class SmartStubAIService implements AIService {
     level: ExpertiseLevel,
   ): AsyncGenerator<AIStreamChunk> {
     const explanation = await this.answerWhy(question, context, level)
-    yield { delta: explanation.body, fellBack: true }
-    yield { done: true, headline: explanation.headline, source: 'stub' }
+    yield { delta: explanation.body, fellBack: true, reason: 'offline' }
+    yield { done: true, headline: explanation.headline, source: 'stub', reason: 'offline' }
   }
 
   async detectMisconception(

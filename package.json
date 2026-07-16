@@ -4,10 +4,16 @@
   "private": true,
   "packageManager": "pnpm@9.0.0",
   "scripts": {
-    "dev": "pnpm --filter web dev",
+    "dev": "concurrently -n web,api -c cyan,green -k \"pnpm --filter web dev\" \"pnpm --filter api dev\"",
+    "dev:all": "concurrently -n web,api -c cyan,green -k \"pnpm --filter web dev\" \"pnpm --filter api dev\"",
+    "dev:web": "pnpm --filter web dev",
     "dev:api": "pnpm --filter api dev",
+    "setup:api": "pnpm --filter api setup",
     "build": "pnpm --filter web build",
     "lint": "pnpm --filter web lint",
     "typecheck": "pnpm --filter web typecheck"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.3"
   }
 }

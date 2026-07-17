@@ -1046,6 +1046,107 @@ function dynamicsExplanation(
   }
 }
 
+// ---------- genetics (heredity + Hardy-Weinberg) domain handler ----------
+
+function geneticsExplanation(
+  question: string,
+  context: SimulationContext,
+  level: ExpertiseLevel
+): Explanation {
+  const q = question.toLowerCase()
+  const subMode = (context.params.subMode as string) ?? 'punnett'
+  const p     = f2(context.snapshot?.p ?? (context.params.initialP as number) ?? 0.5)
+  const qFreq = f2(context.snapshot?.q ?? (1 - ((context.params.initialP as number) ?? 0.5)))
+  const cross = (context.params.crossType as string) ?? 'monohybrid'
+  const hasSelection = (context.params.fitnessAA as number) !== 1 || (context.params.fitnessAa as number) !== 1 || (context.params.fitnessaa as number) !== 1
+  const smallPop = ((context.params.populationSize as number) ?? 500) < 100
+
+  const isRatio      = q.match(/3:1|9:3:3:1|ratio|monohybrid|dihybrid|phenotype|genotype/)
+  const isHWmeaning  = q.match(/p²|2pq|q²|genotype freq|equilibri|assumption|p2|2 ?pq|q2/)
+  const isSelection  = q.match(/select|recessive.*eliminat|fitness|hard to remove|hide/)
+  const isDrift      = q.match(/drift|small pop|erratic|random|fix|founder/)
+  const isViolation  = q.match(/violat|which assumption|why.*chang|evolv/)
+
+  if (subMode === 'punnett' || isRatio) {
+    return {
+      headline: cross === 'dihybrid' ? 'The 9:3:3:1 dihybrid ratio' : 'The 3:1 monohybrid ratio',
+      body: {
+        beginner:    cross === 'dihybrid'
+          ? 'A dihybrid cross (AaBb × AaBb) tracks two traits at once. The 16 boxes give a 9:3:3:1 phenotype ratio — 9 show both dominant traits, 3 and 3 show one of each, and 1 shows both recessive.'
+          : 'For Aa × Aa, the four boxes are AA, Aa, Aa, aa. One dominant allele is enough to show the dominant trait, so 3 boxes look dominant and 1 looks recessive — a 3:1 ratio.',
+        ap:          cross === 'dihybrid'
+          ? 'AaBb × AaBb assorts the two genes independently. Each gene gives a 3:1 ratio, and (3:1)×(3:1) = 9:3:3:1 for the two-trait phenotypes; the genotype ratio is 1:2:1:2:4:2:1:2:1 across nine genotypes.'
+          : 'Aa × Aa gives a 1 AA : 2 Aa : 1 aa genotype ratio. Dominance collapses AA and Aa to one phenotype, giving 3 dominant : 1 recessive. Only aa (¼) is recessive.',
+        engineering: 'Independent assortment makes the two-gene phenotype distribution the product of two independent Bernoulli(¾ dominant) marginals, hence 9:3:3:1. Genotypes follow the trinomial expansion (¼,½,¼) per locus.',
+        research:    'Mendelian ratios are the marginal phenotype distribution under independent, unlinked loci with complete dominance; linkage or epistasis distorts them from the 9:3:3:1 baseline.',
+      }[level] ?? '',
+      equations: cross === 'dihybrid' ? ['9 : 3 : 3 : 1'] : ['3 : 1 (phenotype)', '1 : 2 : 1 (genotype)'],
+      level,
+      relatedConcepts: ['Punnett square', 'dominance', 'independent assortment'],
+    }
+  }
+
+  if (isSelection) {
+    return {
+      headline: 'Why a recessive allele is hard to eliminate',
+      body: {
+        beginner:    `Selection removes individuals with the recessive trait (aa), so the recessive allele a becomes rarer. But it hides inside heterozygotes (Aa), which look dominant and aren't removed — so it can never be fully cleared out. Currently q = ${qFreq}.`,
+        ap:          `Selection against aa lowers q (now ${qFreq}) each generation, but recessive alleles carried by heterozygotes (frequency 2pq) are shielded because Aa shows the dominant phenotype. As q shrinks, more of the remaining a alleles sit in heterozygotes, so selection becomes inefficient — q approaches but never reaches 0.`,
+        engineering: `With w(aa) = 1−s, Δq ≈ −sq²(1−q)/(1−sq²). The q² factor means the response collapses as q→0 because homozygous recessives (q²) become vanishingly rare while the allele persists in heterozygotes (2pq). Current q = ${qFreq}.`,
+        research:    'Purifying selection against a recessive deleterious allele has diminishing efficiency at low frequency (mutation-selection balance q̂ ≈ √(μ/s)), because the allele is mostly sequestered in heterozygous carriers.',
+      }[level] ?? '',
+      equations: ['Δq ≈ −s q²(1−q)', 'carriers: 2pq'],
+      level,
+      relatedConcepts: ['selection', 'heterozygote', 'allele frequency'],
+    }
+  }
+
+  if (isDrift || (smallPop && q.match(/why/))) {
+    return {
+      headline: 'Genetic drift in small populations',
+      body: {
+        beginner:    'Genetic drift is random change in allele frequency just from chance. In a small population, luck has a big effect — an allele can disappear or take over even with no selection at all. In a large population these random effects average out.',
+        ap:          'Each generation samples a finite set of alleles from the gene pool, so frequencies wander randomly (drift). The smaller the population, the bigger the random swings, and alleles can fix (reach 1) or be lost (reach 0) purely by chance.',
+        engineering: 'The per-generation change in allele frequency from drift has standard deviation √(pq/2N), so it scales as 1/√N. Small N produces a fast random walk that hits the absorbing boundaries (fixation/loss); large N stays near the starting frequency.',
+        research:    'Drift is the diffusion of allele frequency with variance pq/2N per generation (Wright-Fisher). Heterozygosity decays as (1−1/2N) per generation; expected time to fixation scales with N.',
+      }[level] ?? '',
+      equations: ['SD(Δp) = √(pq/2N)'],
+      level,
+      relatedConcepts: ['genetic drift', 'population size', 'fixation'],
+    }
+  }
+
+  if (isViolation) {
+    return {
+      headline: 'Which Hardy-Weinberg assumption is violated?',
+      body: {
+        beginner:    'A population stays at Hardy-Weinberg equilibrium only if there is: no selection, no mutation, no migration, a very large population, and random mating. Break any one and the allele frequencies start to change — that\'s evolution.',
+        ap:          `Hardy-Weinberg equilibrium requires all five assumptions. ${hasSelection ? 'Here selection (unequal fitness) is acting, ' : ''}${smallPop ? 'and the population is small (drift), ' : ''}so p (${p}) and q (${qFreq}) shift over generations rather than staying constant.`,
+        engineering: 'The five assumptions (no selection, no mutation, no migration, infinite N, random mating) each map to a term that would perturb allele frequency. The Measurements panel flags exactly which are violated in the current run.',
+        research:    'HW equilibrium is the fixed point of the allele-frequency recursion when all perturbing operators (selection, mutation, migration, drift, non-random mating) are identity; violating any breaks the invariance of p across generations.',
+      }[level] ?? '',
+      equations: ['p² + 2pq + q² = 1'],
+      level,
+      relatedConcepts: ['Hardy-Weinberg', 'equilibrium', 'evolution'],
+    }
+  }
+
+  // Default / HW meaning
+  void isHWmeaning
+  return {
+    headline: 'Hardy-Weinberg: p² + 2pq + q² = 1',
+    body: {
+      beginner:    `If nothing is disturbing a population, the allele frequencies p (${p}) and q (${qFreq}) stay put, and the genotype proportions are p² homozygous dominant, 2pq heterozygous, and q² homozygous recessive.`,
+      ap:          `Hardy-Weinberg gives the genotype frequencies from the allele frequencies: AA = p² = ${f3((context.snapshot?.p ?? 0.5) ** 2)}, Aa = 2pq, aa = q². With p = ${p} and q = ${qFreq}, these sum to 1, and remain constant across generations only if all five assumptions hold.`,
+      engineering: 'Under random mating, genotype frequencies are the binomial expansion (p+q)² = p² + 2pq + q². This is reached in one generation of random mating and persists absent selection, mutation, migration, or drift.',
+      research:    'The Hardy-Weinberg law is the statement that, under the null model, genotype frequencies are the product measure of allele frequencies — a one-generation equilibrium that serves as the neutral baseline for detecting evolutionary forces.',
+    }[level] ?? '',
+    equations: ['p² + 2pq + q² = 1', `p = ${p}, q = ${qFreq}`],
+    level,
+    relatedConcepts: ['Hardy-Weinberg', 'genotype frequency', 'allele frequency'],
+  }
+}
+
 // ---------- main service ----------
 
 export class SmartStubAIService implements AIService {
@@ -1085,6 +1186,9 @@ export class SmartStubAIService implements AIService {
     }
     if (context.simulationId === 'dynamics') {
       return dynamicsExplanation(question, context, level)
+    }
+    if (context.simulationId === 'genetics') {
+      return geneticsExplanation(question, context, level)
     }
 
     const p = context.params as unknown as RotationalParams

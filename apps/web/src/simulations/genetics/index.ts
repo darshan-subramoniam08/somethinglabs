@@ -1,0 +1,5 @@
+export { GeneticsPlugin } from './plugin'
+export { GeneticsEngine } from './engine/GeneticsEngine'
+export { useGeneticsStore } from './store/geneticsStore'
+export type { GeneticsState, GeneticsParams } from './engine/GeneticsTypes'
+export { DEFAULT_PARAMS } from './engine/GeneticsTypes'

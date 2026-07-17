@@ -7,6 +7,7 @@ import { PHYSICS_UNIT_6_QUESTIONS } from './questions/physics-unit-6-shm'
 import { PHYSICS_UNIT_7_QUESTIONS } from './questions/physics-unit-7-rotation'
 import { BIO_UNIT_2_QUESTIONS } from './questions/bio-unit-2-cell-transport'
 import { BIO_UNIT_3_QUESTIONS } from './questions/bio-unit-3-cellular-energetics'
+import { BIO_UNIT_5_QUESTIONS } from './questions/bio-unit-5-genetics'
 import { BIO_UNIT_8_QUESTIONS } from './questions/bio-unit-8-ecology'
 
 // Flashcards
@@ -16,6 +17,7 @@ import { PHYSICS_UNIT_6_FLASHCARDS } from './flashcards/physics-unit-6-shm'
 import { PHYSICS_UNIT_7_FLASHCARDS } from './flashcards/physics-unit-7-rotation'
 import { BIO_UNIT_2_FLASHCARDS } from './flashcards/bio-unit-2-cell-transport'
 import { BIO_UNIT_3_FLASHCARDS } from './flashcards/bio-unit-3-cellular-energetics'
+import { BIO_UNIT_5_FLASHCARDS } from './flashcards/bio-unit-5-genetics'
 import { BIO_UNIT_8_FLASHCARDS } from './flashcards/bio-unit-8-ecology'
 
 // FRQs
@@ -25,6 +27,7 @@ import { PHYSICS_UNIT_6_FRQS } from './frq/physics-unit-6-shm'
 import { PHYSICS_UNIT_7_FRQS } from './frq/physics-unit-7-rotation'
 import { BIO_UNIT_2_FRQS } from './frq/bio-unit-2-cell-transport'
 import { BIO_UNIT_3_FRQS } from './frq/bio-unit-3-cellular-energetics'
+import { BIO_UNIT_5_FRQS } from './frq/bio-unit-5-genetics'
 import { BIO_UNIT_8_FRQS } from './frq/bio-unit-8-ecology'
 
 export const ALL_QUESTIONS: BankQuestion[] = [
@@ -34,6 +37,7 @@ export const ALL_QUESTIONS: BankQuestion[] = [
   ...PHYSICS_UNIT_7_QUESTIONS,
   ...BIO_UNIT_2_QUESTIONS,
   ...BIO_UNIT_3_QUESTIONS,
+  ...BIO_UNIT_5_QUESTIONS,
   ...BIO_UNIT_8_QUESTIONS,
 ]
 
@@ -44,6 +48,7 @@ export const ALL_FLASHCARDS: BankFlashcard[] = [
   ...PHYSICS_UNIT_7_FLASHCARDS,
   ...BIO_UNIT_2_FLASHCARDS,
   ...BIO_UNIT_3_FLASHCARDS,
+  ...BIO_UNIT_5_FLASHCARDS,
   ...BIO_UNIT_8_FLASHCARDS,
 ]
 
@@ -54,6 +59,7 @@ export const ALL_FRQS: FrqPrompt[] = [
   ...PHYSICS_UNIT_7_FRQS,
   ...BIO_UNIT_2_FRQS,
   ...BIO_UNIT_3_FRQS,
+  ...BIO_UNIT_5_FRQS,
   ...BIO_UNIT_8_FRQS,
 ]
 
@@ -65,6 +71,7 @@ export const UNIT_SIMULATION: Record<string, string> = {
   'physics-unit-7': 'rotational-dynamics',
   'bio-unit-2': 'diffusion-osmosis',
   'bio-unit-3': 'enzyme-kinetics',
+  'bio-unit-5': 'genetics',
   'bio-unit-8': 'population-dynamics',
 }
 
@@ -96,6 +103,7 @@ export const UNIT_LABELS: Record<string, string> = {
   'physics-unit-7': 'Torque & Rotational Motion',
   'bio-unit-2': 'Cell Transport',
   'bio-unit-3': 'Cellular Energetics (Enzymes)',
+  'bio-unit-5': 'Heredity (Genetics)',
   'bio-unit-8': 'Ecology (Populations)',
 }
 

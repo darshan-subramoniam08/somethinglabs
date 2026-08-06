@@ -26,20 +26,27 @@
     color: #f0f6fc;
   }
 
-  /* Thin dark scrollbars */
+  /* Sidebar scrollbars */
   ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    width: 10px;
+    height: 10px;
   }
   ::-webkit-scrollbar-track {
-    background: transparent;
+    background: #0d1117;
   }
   ::-webkit-scrollbar-thumb {
-    background: #30363d;
-    border-radius: 3px;
+    background: #4a5872;
+    border-radius: 5px;
+    border: 2px solid #0d1117;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #4a5872;
+    background: #7a8fa8;
+  }
+
+  /* Firefox */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #4a5872 #0d1117;
   }
 
   /* Custom range input — cross-browser, color driven by CSS variable */

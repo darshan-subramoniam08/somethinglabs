@@ -235,7 +235,7 @@ export function RotationalDynamicsLab() {
           {/* Left sidebar */}
           <motion.aside
             {...SLIDE_LEFT}
-            className="w-72 shrink-0 flex flex-col gap-2.5 p-3 overflow-y-auto bg-surface-1 border-r border-surface-4"
+            className="w-72 shrink-0 flex flex-col gap-2.5 p-3 overflow-y-scroll bg-surface-1 border-r border-surface-4 h-full"
           >
             <Panel title="Controls" collapsible={false}>
               <ControlPanel />
@@ -268,7 +268,7 @@ export function RotationalDynamicsLab() {
           {/* Right sidebar */}
           <motion.aside
             {...SLIDE_RIGHT}
-            className="w-80 shrink-0 flex flex-col gap-2.5 p-3 overflow-y-auto bg-surface-1 border-l border-surface-4"
+            className="w-80 shrink-0 flex flex-col gap-2.5 p-3 overflow-y-scroll bg-surface-1 border-l border-surface-4 h-full"
           >
             <Panel title="Measurements">
               <MeasurementPanel />
